@@ -37,11 +37,21 @@ export function buildChatCompletionPayload(
     .filter(isValidMessage)
     .map(formatMessageForAPI)
 
+  const systemPrompt = config.systemPrompt?.trim()
+  const finalMessages =
+    systemPrompt && !processedMessages.some((msg) => msg.role === 'system')
+      ? [{ role: 'system' as const, content: systemPrompt }, ...processedMessages]
+      : processedMessages
+
   const payload: ChatCompletionRequest = {
     model: config.model,
     group: config.group,
-    messages: processedMessages,
+    messages: finalMessages,
     stream: config.stream,
+  }
+
+  if (config.reasoningEffort) {
+    payload.reasoning_effort = config.reasoningEffort
   }
 
   if (parameterEnabled.temperature) {

@@ -840,4 +840,34 @@ describe('model cards', () => {
     expect(spans[0]).toHaveClass('bg-amber-500')
     vi.useRealTimers()
   })
+
+  it('renders structured video specs and tiered resolution rate chips for domestic video models', () => {
+    render(
+      <ModelCard
+        model={pricingModel({
+          model_name: 'seedance-2.5',
+          billing_mode: 'tiered_expr',
+          billing_expr:
+            'u("resolution") == "480p" ? tier("480p", u("seconds") * 0.63 + u("ref_seconds") * 0.63) : u("resolution") == "720p" ? tier("720p", u("seconds") * 0.69 + u("ref_seconds") * 0.69) : u("resolution") == "1080p" ? tier("1080p", u("seconds") * 2.19 + u("ref_seconds") * 2.19) : tier("4k", u("seconds") * 2.97 + u("ref_seconds") * 2.97)',
+          billing_usage_schema: {
+            resolution: {
+              enum: ['480p', '720p', '1080p', '4k'],
+            },
+            seconds: { type: 'number', unit: 'second' },
+            ref_seconds: { type: 'number', unit: 'second' },
+          },
+        })}
+        onClick={vi.fn()}
+      />
+    )
+
+    const specGrid = screen.getByLabelText('核心参数')
+    expect(specGrid).toHaveTextContent('生成模式')
+    expect(specGrid).toHaveTextContent('文生视频 / 图生视频 / 首尾帧 / 参考生视频')
+    expect(specGrid).toHaveTextContent('提示词上限')
+    expect(specGrid).toHaveTextContent('15,000 字符')
+    expect(screen.getByLabelText('分档费率')).toHaveTextContent('480p')
+    expect(screen.getByLabelText('分档费率')).toHaveTextContent('720p')
+    expect(screen.getByLabelText('分档费率')).toHaveTextContent('1080p')
+  })
 })

@@ -112,8 +112,8 @@ export function AppHeader({
   const notifications = useNotifications()
 
   return (
-    <Header>
-      <div className='@container/system-brand flex min-w-0 flex-1 items-center gap-1'>
+    <Header className='border-border/50 bg-background/80 border-b backdrop-blur-md'>
+      <div className='@container/system-brand flex min-w-0 flex-1 items-center gap-1.5'>
         <SystemBrand variant='inline' />
         <SystemUpdateAction presentation='version' />
       </div>
@@ -122,30 +122,35 @@ export function AppHeader({
         <div className='ms-2 flex items-center'>{leftContent}</div>
       ) : null}
 
+      {/* Centered nav — sits in its own slot so it is mathematically
+          centered regardless of the brand/right-controls widths */}
+      {!rightContent && showTopNav && (
+        <div className='hidden shrink-0 lg:block'>
+          <TopNav links={links} />
+        </div>
+      )}
+
       {rightContent ?? (
-        <div className='ms-auto flex shrink-0 items-center gap-1 sm:gap-2'>
-          {showTopNav && (
-            <div className='me-1 hidden lg:block'>
-              <TopNav links={links} />
-            </div>
-          )}
+        <div className='flex min-w-0 flex-1 items-center justify-end gap-1 sm:gap-1.5'>
           {showSearch && (
             <Search className='w-8 flex-none [&>span]:hidden sm:[&>span]:inline' />
           )}
-          {showNotifications && (
-            <NotificationPopover
-              open={notifications.popoverOpen}
-              onOpenChange={notifications.setPopoverOpen}
-              unreadCount={notifications.unreadCount}
-              activeTab={notifications.activeTab}
-              onTabChange={notifications.setActiveTab}
-              notice={notifications.notice}
-              announcements={notifications.announcements}
-              loading={notifications.loading}
-            />
-          )}
-          <LanguageSwitcher />
-          {showConfigDrawer && <ConfigDrawer />}
+          <div className='bg-muted/35 border-border/40 flex items-center gap-0.5 rounded-xl border px-1 py-0.5'>
+            {showNotifications && (
+              <NotificationPopover
+                open={notifications.popoverOpen}
+                onOpenChange={notifications.setPopoverOpen}
+                unreadCount={notifications.unreadCount}
+                activeTab={notifications.activeTab}
+                onTabChange={notifications.setActiveTab}
+                notice={notifications.notice}
+                announcements={notifications.announcements}
+                loading={notifications.loading}
+              />
+            )}
+            <LanguageSwitcher />
+            {showConfigDrawer && <ConfigDrawer />}
+          </div>
           {showProfileDropdown && <ProfileDropdown />}
         </div>
       )}

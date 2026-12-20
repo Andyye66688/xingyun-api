@@ -1,0 +1,67 @@
+# Local Docker Compose build configuration for customized New API UI & icons
+# Usage:
+#   docker compose -f docker-compose.local.yml up -d --build
+#   Open http://localhost:3000
+
+services:
+  new-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: new-api-custom:local
+    container_name: new-api-custom
+    restart: unless-stopped
+    command: --log-dir /app/logs
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./data:/data
+      - ./logs:/app/logs
+    environment:
+      - SQL_DSN=postgresql://root:123456@postgres:5432/new-api
+      - REDIS_CONN_STRING=redis://:123456@redis:6379
+      - TZ=Asia/Shanghai
+      - DEFAULT_LANGUAGE=zh-CN
+      - ERROR_LOG_ENABLED=true
+      - BATCH_UPDATE_ENABLED=true
+      - SESSION_COOKIE_SECURE=false
+    depends_on:
+      redis:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+    networks:
+      - new-api-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: new-api-custom-redis
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "123456"]
+    networks:
+      - new-api-network
+
+  postgres:
+    image: postgres:15-alpine
+    container_name: new-api-custom-pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: root
+      POSTGRES_PASSWORD: 123456
+      POSTGRES_DB: new-api
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    networks:
+      - new-api-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U root -d new-api"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  pg_data:
+
+networks:
+  new-api-network:
+    driver: bridge

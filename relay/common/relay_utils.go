@@ -216,12 +216,7 @@ func ValidateMultipartDirect(c *gin.Context, info *RelayInfo) *dto.TaskError {
 	if seconds == 0 {
 		seconds = req.Duration
 	}
-	if req.InputReference != "" {
-		req.Images = []string{req.InputReference}
-	} else if len(req.Images) == 0 && strings.TrimSpace(req.Image) != "" {
-		// 兼容单图上传
-		req.Images = []string{strings.TrimSpace(req.Image)}
-	}
+	normalizeTaskSubmitImages(&req)
 
 	if strings.TrimSpace(req.Model) == "" {
 		return createTaskError(fmt.Errorf("model field is required"), "missing_model", http.StatusBadRequest, true)
@@ -281,6 +276,44 @@ func isKnownTaskField(field string) bool {
 	return knownFields[field]
 }
 
+func normalizeTaskSubmitImages(req *TaskSubmitReq) {
+	if req == nil {
+		return
+	}
+	seen := make(map[string]struct{})
+	merged := make([]string, 0, len(req.Images)+len(req.ReferenceImages)+len(req.ImageURLs)+4)
+	push := func(raw string) {
+		trimmed := strings.TrimSpace(raw)
+		if trimmed == "" {
+			return
+		}
+		if _, ok := seen[trimmed]; ok {
+			return
+		}
+		seen[trimmed] = struct{}{}
+		merged = append(merged, trimmed)
+	}
+	for _, img := range req.Images {
+		push(img)
+	}
+	for _, img := range req.ReferenceImages {
+		push(img)
+	}
+	for _, img := range req.ImageURLs {
+		push(img)
+	}
+	push(req.Image)
+	push(req.ImageURL)
+	push(req.InputReference)
+	push(req.FirstFrame)
+	push(req.TailImage)
+	push(req.LastFrameImage)
+	push(req.LastFrame)
+	if len(merged) > 0 {
+		req.Images = merged
+	}
+}
+
 func ValidateBasicTaskRequest(c *gin.Context, info *RelayInfo, action string) *dto.TaskError {
 	var err error
 	contentType := c.GetHeader("Content-Type")
@@ -304,10 +337,7 @@ func ValidateBasicTaskRequest(c *gin.Context, info *RelayInfo, action string) *d
 		return taskErr
 	}
 
-	if len(req.Images) == 0 && strings.TrimSpace(req.Image) != "" {
-		// 兼容单图上传
-		req.Images = []string{req.Image}
-	}
+	normalizeTaskSubmitImages(&req)
 
 	storeTaskRequest(c, info, action, req)
 	return nil

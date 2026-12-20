@@ -40,6 +40,53 @@ function trimmed(value) {
   return String(value || "").trim();
 }
 
+function isSenjix(ctx) {
+  return trimmed(ctx && ctx.baseUrl).toLowerCase().includes("senjix");
+}
+
+function isFastAI(ctx) {
+  return trimmed(ctx && ctx.baseUrl).toLowerCase().includes("fastaitoken");
+}
+
+function collectHttpImages(req) {
+  const candidates = [];
+  const pushUrl = function (u) {
+    const s = trimmed(u);
+    if (s && /^https?:\/\//i.test(s) && !candidates.includes(s)) candidates.push(s);
+  };
+  if (Array.isArray(req.images)) req.images.forEach(pushUrl);
+  if (Array.isArray(req.reference_images)) req.reference_images.forEach(pushUrl);
+  if (Array.isArray(req.image_urls)) req.image_urls.forEach(pushUrl);
+  pushUrl(req.image);
+  pushUrl(req.image_url);
+  pushUrl(req.input_reference);
+  pushUrl(req.first_frame);
+  pushUrl(req.tail_image);
+  pushUrl(req.last_frame_image);
+  pushUrl(req.last_frame);
+  return candidates;
+}
+
+function collectHttpMedia(listA, listB) {
+  const out = [];
+  const pushUrl = function (u) {
+    const s = trimmed(u);
+    if (s && /^https?:\/\//i.test(s) && !out.includes(s)) out.push(s);
+  };
+  if (Array.isArray(listA)) listA.forEach(pushUrl);
+  if (Array.isArray(listB)) listB.forEach(pushUrl);
+  return out;
+}
+
+function resolveFastAIMode(req, imageCount) {
+  const m = trimmed(req.mode).toLowerCase();
+  if (m === "text_to_video" || m === "txt2vid") return "text_to_video";
+  if (m === "first_last" || m === "first_last_frame") return imageCount >= 2 ? "first_last_frame" : imageCount > 0 ? "image_to_video" : "text_to_video";
+  if (m === "omni" || imageCount >= 2) return imageCount > 0 ? "omni" : "text_to_video";
+  if (m === "img2vid" || m === "image_to_video" || imageCount > 0) return "image_to_video";
+  return "text_to_video";
+}
+
 function responsesInput(req) {
   const texts = [],
     images = [];
@@ -101,6 +148,50 @@ export function buildSubmitRequest(ctx) {
     headers["Content-Type"] = "application/json";
     return { url: ctx.baseUrl + "/v1/videos/" + ctx.originTaskId + "/remix", method: "POST", headers, body: requestValues(req, ctx.upstreamModel), action };
   }
+  if (isSenjix(ctx)) {
+    const baseUrl = trimmed(ctx.baseUrl).replace(/\/+$/, "");
+    const images = collectHttpImages(req);
+    const videos = collectHttpMedia(req.videos, req.video_urls);
+    const audios = collectHttpMedia(req.audios);
+    const durRaw = Number(req.duration || req.seconds || 5);
+    const duration = Number.isFinite(durRaw) && durRaw > 0 ? Math.max(4, Math.min(45, Math.round(durRaw))) : 5;
+    const ratio = trimmed(req.ratio || req.aspect_ratio) || "16:9";
+    const resolution = resolveVideoResolution(req);
+    const body = {
+      model: ctx.upstreamModel,
+      prompt: trimmed(req.prompt),
+      duration: duration,
+      resolution: resolution,
+      ratio: ratio === "auto" || ratio === "智能" ? "16:9" : ratio,
+    };
+    if (images.length) body.images = images;
+    if (videos.length) body.videos = videos;
+    if (audios.length) body.audios = audios;
+    if (trimmed(req.omni_reference_task_type)) body.omni_reference_task_type = trimmed(req.omni_reference_task_type);
+    headers["Content-Type"] = "application/json";
+    headers["X-Senjix-Response-Version"] = "1";
+    headers["Prefer"] = "respond-as" + "ync";
+    return { url: baseUrl + "/v1/video/generations", method: "POST", headers, body };
+  }
+  if (isFastAI(ctx)) {
+    const baseUrl = trimmed(ctx.baseUrl).replace(/\/+$/, "");
+    const images = collectHttpImages(req);
+    const durRaw = Number(req.duration || req.seconds || 5);
+    const duration = Number.isFinite(durRaw) && durRaw > 0 ? Math.max(2, Math.min(45, Math.round(durRaw))) : 5;
+    const rawRatio = trimmed(req.ratio || req.aspect_ratio) || "16:9";
+    const ratio = rawRatio === "auto" || rawRatio === "智能" ? (images.length ? "adaptive" : "16:9") : rawRatio;
+    const body = {
+      model: ctx.upstreamModel,
+      prompt: trimmed(req.prompt),
+      mode: resolveFastAIMode(req, images.length),
+      duration: duration,
+      ratio: ratio,
+      resolution: resolveVideoResolution(req),
+    };
+    if (images.length) body.images = images;
+    headers["Content-Type"] = "application/json";
+    return { url: baseUrl + "/v1/videos/generations", method: "POST", headers, body };
+  }
   if ((ctx.files || []).length) {
     const parts = [];
     const values = requestValues(req, ctx.upstreamModel);
@@ -119,9 +210,33 @@ export function buildSubmitRequest(ctx) {
 
 export function parseSubmitResponse(ctx, resp) {
   const body = resp.body || {};
-  const taskId = body.id || body.task_id;
+  const dataObj = body.data && typeof body.data === "object" && !Array.isArray(body.data) ? body.data : {};
+  const taskId = body.id || body.task_id || dataObj.id || dataObj.task_id;
   if (!taskId) throw new Error("task_id is empty");
-  return { taskId, taskData: body };
+  return { taskId: String(taskId), taskData: body };
+}
+
+function resolveVideoResolution(req) {
+  const raw = trimmed(req.resolution).toLowerCase();
+  if (["480p", "720p", "768p", "1080p", "1440p", "2k", "4k"].includes(raw)) {
+    return raw;
+  }
+  const size = trimmed(req.size).toLowerCase();
+  if (size.includes("3840") || size.includes("2160") || size.includes("4k")) return "4k";
+  if (size.includes("2560") || size.includes("1440") || size.includes("2k")) return "2k";
+  if (size.includes("1920") || size.includes("1080")) return "1080p";
+  if (size.includes("854") || size.includes("480")) return "480p";
+  if (size.includes("768")) return "768p";
+  return "720p";
+}
+
+function resolveDurationTier(seconds) {
+  if (seconds <= 10) return "1-10s";
+  if (seconds <= 20) return "11-20s";
+  if (seconds <= 30) return "21-30s";
+  if (seconds <= 40) return "31-40s";
+  if (seconds <= 50) return "41-50s";
+  return "51-60s";
 }
 
 export function extractUsage(ctx) {
@@ -129,7 +244,26 @@ export function extractUsage(ctx) {
   const req = ctx.requestBody || {};
   let seconds = Number(req.seconds || req.duration || 4);
   if (!Number.isFinite(seconds) || seconds <= 0) seconds = 4;
-  return { seconds: Math.min(seconds, 3600), size: req.size || "720x1280" };
+  seconds = Math.min(seconds, 3600);
+  const modelName = trimmed(ctx.model || ctx.upstreamModel || req.model).toLowerCase();
+  if (modelName === "sora-2" || modelName === "sora-2-pro") {
+    return { seconds, size: req.size || "720x1280" };
+  }
+  const resolution = resolveVideoResolution(req);
+  let refSeconds = Number(req.ref_seconds || req.reference_seconds || 0);
+  if (!Number.isFinite(refSeconds) || refSeconds < 0) refSeconds = 0;
+  refSeconds = Math.min(refSeconds, 3600);
+  return {
+    seconds,
+    size: req.size || "720x1280",
+    resolution,
+    resolution_tier: resolution === "480p" ? "480p" : "768p",
+    duration_tier: resolveDurationTier(seconds),
+    requests: 1,
+    task_count: 1,
+    ref_seconds: refSeconds,
+    reference_seconds: refSeconds,
+  };
 }
 
 export function extractUsageOnComplete(task, taskResult, body) {
@@ -142,24 +276,76 @@ export function extractUsageOnComplete(task, taskResult, body) {
 }
 
 export function buildQueryRequest(ctx) {
+  if (isSenjix(ctx)) {
+    const baseUrl = trimmed(ctx.baseUrl).replace(/\/+$/, "");
+    return {
+      url: baseUrl + "/v1/tasks/" + encodeURIComponent(ctx.taskId),
+      method: "GET",
+      headers: { Authorization: "Bearer " + ctx.apiKey, "X-Senjix-Response-Version": "1" },
+    };
+  }
   return { url: ctx.baseUrl + "/v1/videos/" + ctx.taskId, method: "GET", headers: { Authorization: "Bearer " + ctx.apiKey } };
 }
 
 export function parseTaskResult(ctx, body) {
+  const raw = body || {};
+  const d = raw.data && typeof raw.data === "object" && !Array.isArray(raw.data) ? raw.data : raw;
   const statuses = {
     queued: "QUEUED",
     pending: "QUEUED",
+    submitted: "QUEUED",
+    unknown: "QUEUED",
     processing: "IN_PROGRESS",
     in_progress: "IN_PROGRESS",
     completed: "SUCCESS",
+    succeeded: "SUCCESS",
+    success: "SUCCESS",
+    done: "SUCCESS",
+    finished: "SUCCESS",
     failed: "FAILURE",
+    failure: "FAILURE",
+    canceled: "FAILURE",
     cancelled: "FAILURE",
+    error: "FAILURE",
   };
-  const mapped = statuses[body.status];
+  const statusRaw = trimmed(d.status || raw.status).toLowerCase();
+  const mapped = statuses[statusRaw];
   const result = { status: mapped || "UNKNOWN" };
-  if (!mapped) result.reason = "unrecognized status: " + String(body.status || "");
-  if (body.progress > 0 && body.progress < 100) result.progress = body.progress + "%";
-  if (result.status === "FAILURE") result.reason = body.error && body.error.message ? body.error.message : "task failed";
+  if (!mapped) result.reason = "unrecognized status: " + String(d.status || raw.status || "");
+  const progressVal = d.progress !== undefined ? d.progress : raw.progress;
+  if (typeof progressVal === "number" && progressVal > 0 && progressVal < 100) result.progress = progressVal + "%";
+  else if (typeof progressVal === "string" && trimmed(progressVal)) result.progress = trimmed(progressVal);
+  if (result.status === "FAILURE") {
+    const errObj = d.error || raw.error;
+    result.reason = (errObj && (errObj.message || (typeof errObj === "string" ? errObj : ""))) || d.message || raw.message || "task failed";
+  }
+  if (result.status === "SUCCESS") {
+    const directUrl = trimmed((d.result && d.result.video_url) || d.legacy_content_url || d.video_url || d.url || raw.video_url || raw.url);
+    if (directUrl) {
+      result.url = directUrl;
+    } else if (isSenjix(ctx) && ctx.apiKey) {
+      const baseUrl = trimmed(ctx.baseUrl).replace(/\/+$/, "");
+      const origin = baseUrl.replace(/\/v1$/i, "");
+      let artsUrl = trimmed((d.result && d.result.artifacts_url) || "/v1/tasks/" + encodeURIComponent(ctx.taskId) + "/artifacts");
+      if (artsUrl.startsWith("/")) artsUrl = origin + artsUrl;
+      try {
+        const ar = utils.fetch({
+          url: artsUrl,
+          method: "GET",
+          headers: { Authorization: "Bearer " + ctx.apiKey, "X-Senjix-Response-Version": "1" },
+        });
+        const ab = (ar && ar.body) || {};
+        const ad = ab.data && typeof ab.data === "object" ? ab.data : ab;
+        const arts = Array.isArray(ad.artifacts) ? ad.artifacts : Array.isArray(ad) ? ad : [];
+        const pick = arts.find((a) => a && typeof a === "object" && String(a.mime_type || a.type || a.kind || "video").includes("video")) || arts[0];
+        let contentUrl = trimmed(pick && pick.content_url);
+        if (contentUrl.startsWith("/")) contentUrl = origin + contentUrl;
+        if (contentUrl) result.url = contentUrl;
+      } catch (_err) {
+        // Keep task successful; buildContentRequest can still resolve artifacts if needed.
+      }
+    }
+  }
   return result;
 }
 
@@ -169,6 +355,14 @@ export function listArtifacts(task) {
 
 export function buildContentRequest(ctx) {
   if (ctx.artifactKey !== "video") throw new Error("artifact_not_found");
+  const resultUrl = trimmed((ctx.task && ctx.task.result_url) || (ctx.task && ctx.task.ResultURL));
+  if (isSenjix(ctx) && resultUrl && /^https?:\/\//i.test(resultUrl)) {
+    return {
+      url: resultUrl,
+      method: ctx.clientRequest.method,
+      headers: { Authorization: "Bearer " + ctx.apiKey },
+    };
+  }
   return {
     url: ctx.baseUrl + "/v1/videos/" + encodeURIComponent(ctx.upstreamTaskId) + "/content",
     method: ctx.clientRequest.method,

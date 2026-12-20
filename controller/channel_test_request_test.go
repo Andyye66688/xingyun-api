@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
@@ -313,4 +314,58 @@ func TestCloudflareEmbeddingResponseCompatibility(t *testing.T) {
 			assert.JSONEq(t, tt.body, w.Body.String())
 		})
 	}
+}
+
+func TestVideoGenerationModelProbe(t *testing.T) {
+	assert.True(t, isVideoGenerationTestModel("seedance-2.5-flash-official"))
+	assert.True(t, isVideoGenerationTestModel("kling-4.0"))
+	assert.True(t, isVideoGenerationTestModel("happywan-special"))
+	assert.False(t, isVideoGenerationTestModel("gpt-5"))
+	assert.False(t, isVideoGenerationTestModel("seedream-5.5"))
+	assert.True(t, isImageGenerationTestModel("gpt-image-2.6"))
+	assert.True(t, isImageGenerationTestModel("seedream-5.5"))
+	assert.True(t, isImageGenerationTestModel("gemini-nano-banana-3"))
+	assert.True(t, isImageGenerationTestModel("mj-v8.2"))
+	assert.False(t, isImageGenerationTestModel("deepseek-v4.1-flash"))
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/models" || r.Header.Get("Authorization") != "Bearer sk-probe" {
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = w.Write([]byte(`{"error":{"message":"unauthorized"}}`))
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"data":[{"id":"seedance-2.5-flash-official"}]}`))
+	}))
+	defer srv.Close()
+
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+	ch := &model.Channel{Id: 1, Name: "seedance", Type: constant.ChannelTypeNewAPI}
+	info := &relaycommon.RelayInfo{
+		OriginModelName: "seedance-2.5-flash-official",
+		ChannelMeta: &relaycommon.ChannelMeta{
+			ChannelType:       constant.ChannelTypeNewAPI,
+			ChannelBaseUrl:    srv.URL,
+			ApiKey:            "sk-probe",
+			UpstreamModelName: "seedance-2.5-flash-official",
+		},
+	}
+
+	res := testVideoModelViaModelsEndpoint(c, ch, info, time.Now())
+	require.NoError(t, res.localErr)
+	require.Nil(t, res.newAPIError)
+
+	infoMissing := &relaycommon.RelayInfo{
+		OriginModelName: "seedance-missing",
+		ChannelMeta: &relaycommon.ChannelMeta{
+			ChannelType:       constant.ChannelTypeNewAPI,
+			ChannelBaseUrl:    srv.URL,
+			ApiKey:            "sk-probe",
+			UpstreamModelName: "seedance-missing",
+		},
+	}
+	resMissing := testVideoModelViaModelsEndpoint(c, ch, infoMissing, time.Now())
+	require.Error(t, resMissing.localErr)
+	assert.Contains(t, resMissing.localErr.Error(), "seedance-missing")
 }

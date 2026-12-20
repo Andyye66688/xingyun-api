@@ -526,6 +526,7 @@ func RelayTask(c *gin.Context) {
 	defer func() {
 		requestplugin.Report(c, types.RelayFormatTask, relayInfo, nil, taskReportError(taskErr))
 	}()
+	NormalizeVideoRequestAssets(c)
 	relayInfo, err := relaycommon.GenRelayInfo(c, types.RelayFormatTask, nil, nil)
 	if err != nil {
 		respondTaskSubmissionError(c, &taskdto.TaskError{

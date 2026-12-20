@@ -18,17 +18,44 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { GroupOption, ModelOption } from '../../types'
 
+const NON_CHAT_MEDIA_RE =
+  /seedance|hseedance|mhseedance|happywan|kling|wan\d|wan-3|magi[-_\s]|minimax[\s_-]*h\d|hailuo|pixverse|muse-video|video-upscale|upscale|sora|veo|runway|luma|vidu|pika|cogvideo|midjourney|^mj[-_]|dall-e|gpt-image|flux|seedream|nano-banana|stable-diffusion|sdxl|whisper|^tts-|embedding/i
+
+export function isNonChatMediaModel(modelId: string): boolean {
+  return NON_CHAT_MEDIA_RE.test(modelId.trim())
+}
+
+export function filterChatAgentModels(
+  models: ModelOption[],
+  nonChatNames?: Set<string>
+): ModelOption[] {
+  return models.filter(
+    (m) =>
+      !isNonChatMediaModel(m.value) &&
+      !(nonChatNames && nonChatNames.has(m.value))
+  )
+}
+
 export function getModelFallback(
   models: ModelOption[],
   currentModel: string
 ): string | null {
   const hasCurrentModel = models.some((model) => model.value === currentModel)
 
-  if (hasCurrentModel || models.length === 0) {
+  if (
+    (hasCurrentModel && !isNonChatMediaModel(currentModel)) ||
+    models.length === 0
+  ) {
     return null
   }
 
-  return models[0].value
+  const preferredChat =
+    models.find(
+      (model) =>
+        !isNonChatMediaModel(model.value) &&
+        /deepseek-v4\.1-flash|deepseek/i.test(model.value)
+    ) ?? models.find((model) => !isNonChatMediaModel(model.value))
+  return preferredChat?.value ?? null
 }
 
 export function shouldClearModelForGroup(
@@ -52,9 +79,16 @@ export function getGroupFallback(
     return null
   }
 
-  return (
-    groups.find((group) => group.value === 'default')?.value ?? groups[0].value
+  const preferredOrder = ['default', '国模官key', '国模分组', 'auto']
+  for (const name of preferredOrder) {
+    const match = groups.find((group) => group.value === name)
+    if (match) return match.value
+  }
+  const nonMedia = groups.find(
+    (group) =>
+      !group.value.includes('视频') && !group.value.includes('生图')
   )
+  return nonMedia?.value ?? groups[0].value
 }
 
 export function getOptionLoadErrorMessage(

@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { ContentSafetySection } from '../request-limits/content-safety-section'
 import { RateLimitSection } from '../request-limits/rate-limit-section'
 import { SSRFSection } from '../request-limits/ssrf-section'
 import { TokenLimitSection } from '../request-limits/token-limit-section'
@@ -73,6 +74,21 @@ const SECURITY_SECTIONS = [
         defaultValues={{
           'token_setting.max_user_tokens':
             settings['token_setting.max_user_tokens'],
+        }}
+      />
+    ),
+  },
+  {
+    id: 'content-safety',
+    titleKey: '违规内容拦截',
+    build: (settings: SecuritySettings) => (
+      <ContentSafetySection
+        defaultValues={{
+          'content_safety.enabled': settings['content_safety.enabled'],
+          'content_safety.use_builtin_rules':
+            settings['content_safety.use_builtin_rules'],
+          'content_safety.blocked_keywords':
+            settings['content_safety.blocked_keywords'],
         }}
       />
     ),

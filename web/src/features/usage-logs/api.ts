@@ -181,3 +181,93 @@ export async function getTaskArtifacts(taskId: string) {
   )
   return parseTaskArtifactsResponse(response.data)
 }
+
+export interface ManualImageTaskDetailPayload {
+  prompt: string
+  model?: string
+  size?: string
+  quality?: string
+  n: number
+  ref_urls?: string[]
+  result_urls?: string[]
+  note?: string
+  stage_label?: string
+  response_format?: string
+}
+
+export interface ManualImageTaskDetailResponse {
+  task_id: string
+  platform: string
+  status: string
+  progress: string
+  fail_reason: string
+  quota: number
+  model: string
+  submit_time: number
+  finish_time: number
+  detail: ManualImageTaskDetailPayload
+}
+
+export async function getManualImageStats(): Promise<{ pending_count: number }> {
+  const response = await api.get<{
+    success: boolean
+    data?: { pending_count: number }
+  }>('/api/task/manual/stats')
+  return response.data?.data ?? { pending_count: 0 }
+}
+
+export async function getManualImageTaskDetail(
+  taskId: string
+): Promise<ManualImageTaskDetailResponse> {
+  const response = await api.get<{
+    success: boolean
+    data: ManualImageTaskDetailResponse
+    message?: string
+  }>(`/api/task/${encodeURIComponent(taskId)}/manual_detail`)
+  if (!response.data?.success || !response.data.data) {
+    throw new Error(response.data?.message || 'Failed to load manual task')
+  }
+  return response.data.data
+}
+
+export async function fulfillManualImageTask(
+  taskId: string,
+  formData: FormData
+): Promise<{
+  task_id: string
+  status: string
+  result_urls: string[]
+  note: string
+}> {
+  const response = await api.post<{
+    success: boolean
+    data: {
+      task_id: string
+      status: string
+      result_urls: string[]
+      note: string
+    }
+    message?: string
+  }>(`/api/task/${encodeURIComponent(taskId)}/manual_fulfill`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+  if (!response.data?.success || !response.data.data) {
+    throw new Error(response.data?.message || 'Manual fulfillment failed')
+  }
+  return response.data.data
+}
+
+export async function refundManualImageTask(
+  taskId: string,
+  reason: string
+): Promise<{ task_id: string; status: string; fail_reason: string }> {
+  const response = await api.post<{
+    success: boolean
+    data: { task_id: string; status: string; fail_reason: string }
+    message?: string
+  }>(`/api/task/${encodeURIComponent(taskId)}/manual_refund`, { reason })
+  if (!response.data?.success || !response.data.data) {
+    throw new Error(response.data?.message || 'Refund failed')
+  }
+  return response.data.data
+}

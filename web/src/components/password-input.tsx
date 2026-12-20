@@ -30,12 +30,14 @@ type PasswordInputProps = Omit<
   'type'
 > & {
   ref?: React.Ref<HTMLInputElement>
+  startIcon?: React.ReactNode
 }
 
 export function PasswordInput({
   className,
   disabled,
   ref,
+  startIcon,
   ...props
 }: PasswordInputProps) {
   const { t } = useTranslation()
@@ -43,11 +45,17 @@ export function PasswordInput({
   const visibilityLabel = showPassword ? t('Hide password') : t('Show password')
 
   return (
-    <div className={cn('relative rounded-md', className)}>
+    <div className='relative w-full'>
+      {startIcon && (
+        <span className='text-muted-foreground pointer-events-none absolute start-3 top-1/2 -translate-y-1/2'>
+          {startIcon}
+        </span>
+      )}
       <Input
         type={showPassword ? 'text' : 'password'}
         ref={ref}
         disabled={disabled}
+        className={cn('pe-10', startIcon ? 'ps-9' : '', className)}
         {...props}
       />
       <Button
@@ -55,7 +63,7 @@ export function PasswordInput({
         size='icon'
         variant='ghost'
         disabled={disabled}
-        className='text-muted-foreground absolute end-1 top-1/2 h-6 w-6 -translate-y-1/2 rounded-md'
+        className='text-muted-foreground absolute end-2 top-1/2 h-7 w-7 -translate-y-1/2 rounded-md'
         onClick={() => setShowPassword((prev) => !prev)}
         aria-label={visibilityLabel}
       >

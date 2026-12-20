@@ -30,22 +30,20 @@ export function SignUp() {
   const { status } = useStatus()
 
   return (
-    <AuthLayout>
-      <div className='w-full space-y-8'>
-        <div className='space-y-2'>
-          <h2 className='text-center text-2xl font-semibold tracking-tight sm:text-left'>
-            {t('Create an account')}
-          </h2>
-          <p className='text-muted-foreground text-left text-sm sm:text-base'>
-            {t('Already have an account?')}{' '}
-            <Link
-              to='/sign-in'
-              className='hover:text-primary font-medium underline underline-offset-4'
-            >
-              {t('Sign in')}
-            </Link>
-            .
-          </p>
+    <AuthLayout mode='sign-up'>
+      <div className='w-full space-y-3.5'>
+        <h2 className='sr-only'>{t('Create an account')}</h2>
+
+        <div className='bg-muted/70 border-border grid grid-cols-2 rounded-[10px] border p-1'>
+          <Link
+            to='/sign-in'
+            className='text-muted-foreground hover:text-foreground flex h-8.5 items-center justify-center rounded-[7px] text-sm font-medium transition-colors'
+          >
+            {t('Sign in')}
+          </Link>
+          <span className='bg-background text-foreground flex h-8.5 items-center justify-center rounded-[7px] text-sm font-semibold shadow-xs'>
+            {t('Sign up')}
+          </span>
         </div>
 
         <SignUpForm />
@@ -53,7 +51,7 @@ export function SignUp() {
         <TermsFooter
           variant='sign-up'
           status={status}
-          className='text-center'
+          className='text-muted-foreground text-center'
         />
       </div>
     </AuthLayout>

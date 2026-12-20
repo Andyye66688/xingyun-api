@@ -76,6 +76,7 @@ export interface ChatCompletionRequest {
   frequency_penalty?: number
   presence_penalty?: number
   seed?: number
+  reasoning_effort?: 'low' | 'medium' | 'high'
 }
 
 export interface ChatCompletionChunk {
@@ -128,6 +129,9 @@ export interface PlaygroundConfig {
   presence_penalty: number
   seed: number | null
   stream: boolean
+  systemPrompt?: string
+  reasoningEffort?: 'low' | 'medium' | 'high'
+  skillId?: string
 }
 
 export interface ParameterEnabled {

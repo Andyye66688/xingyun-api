@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import {
   Plus,
@@ -29,6 +29,7 @@ import {
   ListChecks,
   RefreshCw,
   ArrowUpFromLine,
+  Upload,
 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -53,6 +54,8 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { NodeSyncIndicator } from '@/features/system-info/components/node-sync-indicator'
+import { getManualImageStats } from '@/features/usage-logs/api'
+import { ManualQueueDialog } from '@/features/usage-logs/components/dialogs/manual-queue-dialog'
 import {
   ADMIN_PERMISSION_ACTIONS,
   ADMIN_PERMISSION_RESOURCES,
@@ -91,6 +94,14 @@ export function ChannelsPrimaryButtons() {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [showConsistencyDialog, setShowConsistencyDialog] = useState(false)
   const [isRepairingConsistency, setIsRepairingConsistency] = useState(false)
+  const [showManualQueueDialog, setShowManualQueueDialog] = useState(false)
+  const manualStatsQuery = useQuery({
+    queryKey: ['manual-image-stats'],
+    queryFn: getManualImageStats,
+    refetchInterval: 20_000,
+    staleTime: 10_000,
+  })
+  const pendingManualCount = manualStatsQuery.data?.pending_count ?? 0
   const currentUser = useAuthStore((s) => s.auth.user)
   const canEditSensitive = hasPermission(
     currentUser,
@@ -111,6 +122,21 @@ export function ChannelsPrimaryButtons() {
     <>
       <div className='flex flex-wrap items-center gap-2'>
         <NodeSyncIndicator topics={['channels']} />
+        <Button
+          type='button'
+          variant={pendingManualCount > 0 ? 'default' : 'outline'}
+          size='sm'
+          className='h-8 gap-1.5 text-xs'
+          onClick={() => setShowManualQueueDialog(true)}
+        >
+          <Upload className='h-3.5 w-3.5' />
+          <span className='max-sm:hidden'>人工交付生图队列</span>
+          {pendingManualCount > 0 ? (
+            <span className='rounded-full bg-amber-400 px-1.5 py-0.2 text-[10px] font-bold text-slate-950'>
+              {pendingManualCount}
+            </span>
+          ) : null}
+        </Button>
         <div ref={setPriorityActionContainer} className='empty:hidden' />
         {/* Desktop: Toggle switches visible */}
         <div className='bg-muted/40 hidden h-8 shrink-0 items-center gap-2.5 rounded-lg border px-2.5 sm:flex'>
@@ -329,6 +355,11 @@ export function ChannelsPrimaryButtons() {
             setIsRepairingConsistency(false)
           }
         }}
+      />
+
+      <ManualQueueDialog
+        open={showManualQueueDialog}
+        onOpenChange={setShowManualQueueDialog}
       />
     </>
   )

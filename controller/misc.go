@@ -72,6 +72,7 @@ func GetStatus(c *gin.Context) {
 		"server_address":              system_setting.ServerAddress,
 		"turnstile_check":             common.TurnstileCheckEnabled,
 		"turnstile_site_key":          common.TurnstileSiteKey,
+		"builtin_captcha":             common.BuiltinCaptchaEnabled,
 		"docs_link":                   operation_setting.GetGeneralSetting().DocsLink,
 		"quota_per_unit":              common.QuotaPerUnit,
 		// 兼容旧前端：保留 display_in_currency，同时提供新的 quota_display_type
@@ -354,6 +355,22 @@ func deliverPasswordResetEmail(email, lang, requestID string) {
 type PasswordResetRequest struct {
 	Email string `json:"email"`
 	Token string `json:"token"`
+}
+
+func GetCaptcha(c *gin.Context) {
+	id, svg, err := middleware.GenerateBuiltinCaptcha()
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"message": "",
+		"data": gin.H{
+			"id":  id,
+			"svg": svg,
+		},
+	})
 }
 
 func ResetPassword(c *gin.Context) {

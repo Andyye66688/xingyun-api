@@ -98,6 +98,12 @@ func Distribute() func(c *gin.Context) {
 				}
 			}
 		}
+		if !pinned && shouldSelectChannel && strings.HasPrefix(requestPath, "/v1/images/") {
+			if strings.TrimSpace(c.GetHeader("X-Studio-Manual")) == "1" && isManualDeliveryImageModel(modelRequest.Model) {
+				common.SetContextKey(c, constant.ContextKeyUsingGroup, "人工交付生图")
+				c.Set("studio_manual_allowed", true)
+			}
+		}
 		if pinned || shouldSelectChannel {
 			usingGroup := common.GetContextKeyString(c, constant.ContextKeyUsingGroup)
 			var selectErr *service.ChannelSelectError
@@ -130,6 +136,10 @@ func Distribute() func(c *gin.Context) {
 				abortWithOpenAiMessage(c, selectErr.StatusCode, message, selectErr.Code)
 				return
 			}
+		}
+		if channel != nil && channel.Type == constant.ChannelTypeManualImage && !c.GetBool("studio_manual_allowed") {
+			abortWithOpenAiMessage(c, http.StatusForbidden, "人工精制交付仅限平台「AI 生图工作台」内使用，外部 API 密钥请调用标准 AI 生图模型")
+			return
 		}
 		common.SetContextKey(c, constant.ContextKeyRequestStartTime, time.Now())
 		SetupContextForSelectedChannel(c, channel, modelRequest.Model)
@@ -780,4 +790,13 @@ func extractModelNameFromGeminiPath(path string) string {
 
 	// 返回模型名部分
 	return path[startIndex : startIndex+colonIndex]
+}
+
+// isManualDeliveryImageModel restricts studio manual fulfillment routing to Seedream / GPT-Image / Midjourney models.
+func isManualDeliveryImageModel(modelName string) bool {
+	lower := strings.ToLower(strings.TrimSpace(modelName))
+	return strings.Contains(lower, "seedream") ||
+		strings.Contains(lower, "midjourney") ||
+		strings.HasPrefix(lower, "mj-") ||
+		strings.Contains(lower, "gpt-image")
 }

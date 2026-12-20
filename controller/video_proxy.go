@@ -62,6 +62,98 @@ func videoProxyError(c *gin.Context, status int, errType, message string) {
 	})
 }
 
+func resolveVideoProxyDescriptor(c *gin.Context, task *model.Task) *relaychannel.TaskContentRequest {
+	var descriptor *relaychannel.TaskContentRequest
+	if taskHasPluginExecution(task) {
+		artifacts, projectionErr := projectTaskArtifacts(task)
+		if projectionErr == nil {
+			for _, artifact := range artifacts {
+				if artifact.Type != "video" {
+					continue
+				}
+				adaptor, adaptorErr := initTaskArtifactAdaptor(task)
+				if adaptorErr == nil {
+					if provider, ok := adaptor.(relaychannel.TaskContentRequestProvider); ok {
+						descriptor, adaptorErr = provider.BuildContentRequest(c.Request.Context(), task, artifact.Key, relaychannel.TaskArtifactClientRequest{
+							Method:  c.Request.Method,
+							Headers: taskArtifactClientHeaders(c.Request.Header),
+						})
+					}
+				}
+				if adaptorErr != nil {
+					logger.LogWarn(c.Request.Context(), common.LogText("Failed to resolve plugin video content for task %s: %v", task.TaskID, adaptorErr))
+					descriptor = nil
+				}
+				break
+			}
+		} else {
+			logger.LogWarn(c.Request.Context(), common.LogText("Failed to project plugin video for task %s", task.TaskID))
+		}
+	}
+	return descriptor
+}
+
+func sanitizeStudioVideoFilename(taskID string) string {
+	var b strings.Builder
+	for _, r := range taskID {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '_' || r == '-' {
+			b.WriteRune(r)
+		}
+	}
+	clean := b.String()
+	if clean == "" {
+		clean = "video"
+	}
+	return "studio-" + clean + ".mp4"
+}
+
+// StudioTaskVideoProxy streams or downloads a completed user task's video on the same origin
+// using dashboard UserAuth session cookies, supporting HTTP Range seeking and ?download=1 attachments.
+func StudioTaskVideoProxy(c *gin.Context) {
+	taskID := strings.TrimSpace(c.Param("task_id"))
+	if taskID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "task_id is required"})
+		return
+	}
+
+	task, exists, err := model.GetByTaskId(c.GetInt("id"), taskID)
+	if err != nil {
+		logger.LogError(c.Request.Context(), common.LogText("Failed to query studio video task %s: %s", taskID, err.Error()))
+		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "message": "Failed to query task"})
+		return
+	}
+	if !exists || task == nil {
+		c.JSON(http.StatusNotFound, gin.H{"success": false, "message": "Task not found"})
+		return
+	}
+	if task.Status != model.TaskStatusSuccess {
+		c.JSON(http.StatusConflict, gin.H{"success": false, "message": "Task is not completed yet"})
+		return
+	}
+
+	dl := strings.TrimSpace(c.Query("download"))
+	if dl == "1" || strings.EqualFold(dl, "true") {
+		c.Set("studio_download_filename", sanitizeStudioVideoFilename(task.TaskID))
+	}
+
+	descriptor := resolveVideoProxyDescriptor(c, task)
+	if descriptor == nil {
+		resultURL := task.GetResultURL()
+		if resultURL == "" || isTaskMediaFallbackLoop(resultURL, task.TaskID) {
+			c.JSON(http.StatusGone, gin.H{"success": false, "message": "Video content is no longer available"})
+			return
+		}
+		descriptor = &relaychannel.TaskContentRequest{
+			URL:            resultURL,
+			Method:         c.Request.Method,
+			Credentialless: true,
+		}
+	}
+	if err := proxyTaskMedia(c, task, descriptor); err != nil {
+		writeTaskMediaProxyError(c, err)
+	}
+}
+
 func VideoProxy(c *gin.Context) {
 	taskID := c.Param("task_id")
 	if taskID == "" {
@@ -85,33 +177,7 @@ func VideoProxy(c *gin.Context) {
 		return
 	}
 
-	var descriptor *relaychannel.TaskContentRequest
-	if taskHasPluginExecution(task) {
-		artifacts, projectionErr := projectTaskArtifacts(task)
-		if projectionErr == nil {
-			for _, artifact := range artifacts {
-				if artifact.Type != "video" {
-					continue
-				}
-				adaptor, adaptorErr := initTaskArtifactAdaptor(task)
-				if adaptorErr == nil {
-					if provider, ok := adaptor.(relaychannel.TaskContentRequestProvider); ok {
-						descriptor, adaptorErr = provider.BuildContentRequest(c.Request.Context(), task, artifact.Key, relaychannel.TaskArtifactClientRequest{
-							Method:  c.Request.Method,
-							Headers: taskArtifactClientHeaders(c.Request.Header),
-						})
-					}
-				}
-				if adaptorErr != nil {
-					logger.LogWarn(c.Request.Context(), common.LogText("Failed to resolve plugin video content for task %s: %v", taskID, adaptorErr))
-					descriptor = nil
-				}
-				break
-			}
-		} else {
-			logger.LogWarn(c.Request.Context(), common.LogText("Failed to project plugin video for task %s", taskID))
-		}
-	}
+	descriptor := resolveVideoProxyDescriptor(c, task)
 	if descriptor == nil {
 		resultURL := task.GetResultURL()
 		if isTaskMediaFallbackLoop(resultURL, task.TaskID) {
@@ -309,6 +375,10 @@ func proxyTaskMedia(c *gin.Context, task *model.Task, descriptor *relaychannel.T
 	case http.StatusOK, http.StatusPartialContent, http.StatusNotModified, http.StatusRequestedRangeNotSatisfiable:
 		copyTaskMediaResponseHeaders(c.Writer.Header(), resp.Header)
 		setTaskMediaResponseSecurityHeaders(c.Writer.Header())
+		if attachmentName := strings.TrimSpace(c.GetString("studio_download_filename")); attachmentName != "" &&
+			(resp.StatusCode == http.StatusOK || resp.StatusCode == http.StatusPartialContent) {
+			c.Writer.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, attachmentName))
+		}
 		c.Status(resp.StatusCode)
 		c.Writer.WriteHeaderNow()
 		if c.Request.Method == http.MethodHead || resp.StatusCode == http.StatusNotModified {

@@ -165,6 +165,18 @@ func legacySunoAudioClips(data json.RawMessage) []map[string]any {
 }
 
 func projectTaskArtifacts(task *model.Task) ([]relaychannel.TaskArtifact, error) {
+	if task != nil && task.Platform == constant.TaskPlatformManualImage && task.Status == model.TaskStatusSuccess {
+		payload := service.ParseManualImageTaskData(task.Data)
+		artifacts := make([]relaychannel.TaskArtifact, 0, len(payload.ResultURLs))
+		for idx, assetURL := range payload.ResultURLs {
+			artifacts = append(artifacts, relaychannel.TaskArtifact{
+				Key:      fmt.Sprintf("image_%d", idx),
+				Type:     "image",
+				MimeType: service.ManualImageMimeByURL(assetURL),
+			})
+		}
+		return validateProjectedTaskArtifacts(artifacts)
+	}
 	if task == nil || task.Status != model.TaskStatusSuccess || !taskHasPluginExecution(task) || !task.ResultRetrievable() {
 		return []relaychannel.TaskArtifact{}, nil
 	}
@@ -333,6 +345,25 @@ func TaskArtifactContent(c *gin.Context) {
 	}
 	if task.Status != model.TaskStatusSuccess {
 		writeTaskArtifactError(c, http.StatusConflict, "artifact_not_ready", "Task artifacts are not ready")
+		return
+	}
+	if task.Platform == constant.TaskPlatformManualImage {
+		payload := service.ParseManualImageTaskData(task.Data)
+		served := false
+		for idx, assetURL := range payload.ResultURLs {
+			if fmt.Sprintf("image_%d", idx) == artifactKey {
+				fname := service.ExtractManualAssetFilenameFromURL(assetURL)
+				if fullPath, ok := service.ResolveManualAssetPath(fname); ok {
+					c.Header("Cache-Control", "public, max-age=31536000")
+					c.File(fullPath)
+					served = true
+					break
+				}
+			}
+		}
+		if !served {
+			writeTaskArtifactError(c, http.StatusNotFound, "artifact_not_found", "Task or artifact not found")
+		}
 		return
 	}
 	if !taskHasPluginExecution(task) {

@@ -16,6 +16,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import {
+  CheckmarkCircle02Icon,
+  DatabaseIcon,
+  Layers01Icon,
+  LockKeyIcon,
+} from '@hugeicons/core-free-icons'
+import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useMemo, useState } from 'react'
@@ -50,22 +57,30 @@ import { StepNavigation } from './components/step-navigation'
 import { UsageModeStep } from './components/usage-mode-step'
 import type { SetupFormValues, SetupStatus } from './types'
 
-const STEPS = [
+const STEPS: {
+  titleKey: string
+  descriptionKey: string
+  icon: IconSvgElement
+}[] = [
   {
     titleKey: 'Database check',
     descriptionKey: 'Verify your database connection',
+    icon: DatabaseIcon,
   },
   {
     titleKey: 'Administrator account',
     descriptionKey: 'Create credentials for the root user',
+    icon: LockKeyIcon,
   },
   {
     titleKey: 'Usage mode',
     descriptionKey: 'Choose how the platform will operate',
+    icon: Layers01Icon,
   },
   {
     titleKey: 'Review & initialize',
     descriptionKey: 'Confirm settings and finish setup',
+    icon: CheckmarkCircle02Icon,
   },
 ]
 
@@ -282,88 +297,144 @@ export function SetupWizard() {
     mutation.mutate(payload)
   }
 
+  const activeStepMeta = STEPS[currentStep] ?? STEPS[0]
+
   return (
-    <div className='bg-muted/40 relative min-h-svh py-10'>
-      <div className='absolute top-4 right-4 sm:top-6 sm:right-6'>
-        <LanguageSwitcher />
-      </div>
-      <div className='container mx-auto flex max-w-5xl flex-col gap-8 px-4 sm:px-6'>
-        <div className='flex flex-col items-center gap-3'>
-          <div className='relative h-12 w-12'>
-            {systemConfigLoading ? (
-              <Skeleton className='absolute inset-0 rounded-full' />
-            ) : (
-              <img
-                src={logo}
-                alt={t('System logo')}
-                className='h-12 w-12 rounded-full object-cover shadow-sm'
-              />
-            )}
+    <div className='bg-background relative min-h-svh overflow-hidden py-8 sm:py-12'>
+      {/* Ambient radial gradient backdrop */}
+      <div
+        aria-hidden
+        className='pointer-events-none absolute inset-0 -z-10 opacity-35 dark:opacity-20'
+        style={{
+          background: [
+            'radial-gradient(ellipse 55% 45% at 15% 15%, oklch(0.62 0.16 174 / 45%) 0%, transparent 70%)',
+            'radial-gradient(ellipse 50% 40% at 85% 85%, oklch(0.66 0.15 220 / 40%) 0%, transparent 70%)',
+          ].join(', '),
+        }}
+      />
+      <div
+        aria-hidden
+        className='absolute inset-0 -z-10 bg-[linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] [mask-image:radial-gradient(ellipse_75%_65%_at_50%_40%,black_25%,transparent_100%)] bg-[size:3.5rem_3.5rem] opacity-[0.08]'
+      />
+
+      <div className='container mx-auto grid max-w-6xl grid-cols-1 gap-6 px-4 sm:px-6 lg:grid-cols-12 lg:items-start'>
+        {/* Left Brand & Vertical Step Timeline Panel */}
+        <aside className='border-border/60 bg-card/80 flex flex-col justify-between gap-6 rounded-3xl border p-6 shadow-sm backdrop-blur-xl sm:p-7 lg:col-span-4'>
+          <div className='flex items-start justify-between gap-3'>
+            <div className='flex items-center gap-3.5'>
+              <div className='ring-border/60 bg-background relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl ring-1 shadow-sm'>
+                {systemConfigLoading ? (
+                  <Skeleton className='size-full rounded-2xl' />
+                ) : (
+                  <img
+                    src={logo}
+                    alt={t('System logo')}
+                    className='size-full object-cover'
+                  />
+                )}
+              </div>
+              <div className='min-w-0'>
+                {systemConfigLoading ? (
+                  <Skeleton className='h-6 w-32' />
+                ) : (
+                  <h1 className='truncate text-xl font-bold tracking-tight'>
+                    {t('Initialize')} {systemName}
+                  </h1>
+                )}
+                <p className='text-muted-foreground mt-0.5 text-xs'>
+                  {t('System setup wizard')}
+                </p>
+              </div>
+            </div>
+            <div className='shrink-0'>
+              <LanguageSwitcher />
+            </div>
           </div>
-          {systemConfigLoading ? (
-            <Skeleton className='h-7 w-40' />
-          ) : (
-            <h1 className='text-2xl font-semibold tracking-tight'>
-              {t('Initialize')} {systemName}
-            </h1>
-          )}
-          <p className='text-muted-foreground text-center text-sm sm:text-base'>
+
+          <p className='text-muted-foreground text-xs leading-relaxed sm:text-sm'>
             {t(
               'Follow the guided steps to prepare your workspace before the first login.'
             )}
           </p>
-        </div>
 
-        <Card className='shadow-lg'>
-          <CardHeader className='space-y-2'>
-            <CardTitle className='text-xl font-semibold'>
-              {t('System setup wizard')}
-            </CardTitle>
-            <CardDescription>
-              {t('Complete these steps to finish the initial installation.')}
-            </CardDescription>
+          <ol className='grid gap-2.5 sm:grid-cols-2 lg:grid-cols-1'>
+            {STEPS.map((step, index) => {
+              const isActive = currentStep === index
+              const isCompleted = currentStep > index
+              return (
+                <li
+                  key={step.titleKey}
+                  className={cn(
+                    'flex items-center gap-3 rounded-2xl border p-3 transition-all duration-200',
+                    {
+                      'border-primary/60 bg-primary/8 ring-primary/15 shadow-xs ring-2':
+                        isActive,
+                      'border-primary/30 bg-primary/5':
+                        !isActive && isCompleted,
+                      'border-border/50 bg-background/60':
+                        !isActive && !isCompleted,
+                    }
+                  )}
+                >
+                  <div
+                    className={cn(
+                      'flex size-9 shrink-0 items-center justify-center rounded-xl border transition-colors',
+                      isActive || isCompleted
+                        ? 'border-primary bg-primary text-primary-foreground'
+                        : 'border-border bg-muted/40 text-muted-foreground'
+                    )}
+                  >
+                    <HugeiconsIcon
+                      icon={step.icon}
+                      strokeWidth={1.8}
+                      className='size-4.5'
+                    />
+                  </div>
+                  <div className='min-w-0 flex-1'>
+                    <div className='flex items-center justify-between gap-2'>
+                      <p className='truncate text-sm font-semibold'>
+                        {t(step.titleKey)}
+                      </p>
+                      <span className='text-muted-foreground/60 shrink-0 font-mono text-[11px] font-semibold'>
+                        0{index + 1}
+                      </span>
+                    </div>
+                    <p className='text-muted-foreground mt-0.5 text-xs leading-snug'>
+                      {t(step.descriptionKey)}
+                    </p>
+                  </div>
+                </li>
+              )
+            })}
+          </ol>
+        </aside>
+
+        {/* Right Setup Workspace Card */}
+        <Card className='border-border/60 bg-card/90 rounded-3xl border shadow-xl backdrop-blur-xl lg:col-span-8'>
+          <CardHeader className='border-border/40 flex flex-row items-center justify-between gap-4 border-b pb-5'>
+            <div className='flex items-center gap-3'>
+              <div className='bg-primary/12 text-primary flex size-10 shrink-0 items-center justify-center rounded-xl'>
+                <HugeiconsIcon
+                  icon={activeStepMeta.icon}
+                  strokeWidth={1.8}
+                  className='size-5'
+                />
+              </div>
+              <div>
+                <CardTitle className='text-lg font-semibold sm:text-xl'>
+                  {t(activeStepMeta.titleKey)}
+                </CardTitle>
+                <CardDescription className='mt-0.5'>
+                  {t(activeStepMeta.descriptionKey)}
+                </CardDescription>
+              </div>
+            </div>
+            <span className='border-border/60 bg-muted/40 text-muted-foreground shrink-0 rounded-full border px-3 py-1 font-mono text-xs font-medium'>
+              {currentStep + 1} / {STEPS.length}
+            </span>
           </CardHeader>
 
-          <CardContent className='space-y-6'>
-            <ol className='grid gap-3 sm:grid-cols-4'>
-              {STEPS.map((step, index) => {
-                const isActive = currentStep === index
-                const isCompleted = currentStep > index
-                return (
-                  <li
-                    key={step.titleKey}
-                    className={cn('rounded-xl border p-3', {
-                      'border-primary ring-primary/20 ring-2': isActive,
-                      'border-primary/40 bg-primary/5':
-                        !isActive && isCompleted,
-                      'border-muted bg-card': !isActive && !isCompleted,
-                    })}
-                  >
-                    <div className='flex items-start gap-3'>
-                      <span
-                        className={cn(
-                          'flex size-6 items-center justify-center rounded-md border text-xs font-semibold',
-                          isActive || isCompleted
-                            ? 'border-primary bg-primary text-primary-foreground'
-                            : 'border-muted-foreground/40 text-muted-foreground'
-                        )}
-                      >
-                        {index + 1}
-                      </span>
-                      <div className='space-y-1'>
-                        <p className='text-sm font-semibold'>
-                          {t(step.titleKey)}
-                        </p>
-                        <p className='text-muted-foreground text-xs'>
-                          {t(step.descriptionKey)}
-                        </p>
-                      </div>
-                    </div>
-                  </li>
-                )
-              })}
-            </ol>
-
+          <CardContent className='pt-6'>
             {isLoading && <LoadingState message={t('Loading setup status…')} />}
             {!isLoading && isError && (
               <ErrorState
@@ -384,7 +455,7 @@ export function SetupWizard() {
           </CardContent>
 
           {!isLoading && !isError && (
-            <CardFooter className='w-full justify-end border-t'>
+            <CardFooter className='border-border/40 w-full justify-end border-t pt-5'>
               <StepNavigation
                 currentStep={currentStep}
                 totalSteps={STEPS.length}

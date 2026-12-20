@@ -33,4 +33,12 @@ func TestTaskPlatformUnavailableError(t *testing.T) {
 		assert.Equal(t, "invalid_api_platform", code)
 		assert.Contains(t, message, "invalid api platform: no-such-platform")
 	})
+
+	t.Run("New API channel type maps to sora OpenAI video protocol", func(t *testing.T) {
+		pluginruntime.DefaultRegistry.SetDisabledFactoryKeys([]string{"sora"})
+		t.Cleanup(func() { pluginruntime.DefaultRegistry.SetDisabledFactoryKeys(nil) })
+		code, message := TaskPlatformUnavailableError(constant.TaskPlatform("60"))
+		assert.Equal(t, "task_plugin_disabled", code)
+		assert.Contains(t, message, `task plugin "sora" is disabled`)
+	})
 }

@@ -20,11 +20,13 @@ import { ViewIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import type { ColumnDef } from '@tanstack/react-table'
 /* eslint-disable react-refresh/only-export-components */
+import { Upload } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { StatusBadge } from '@/components/status-badge'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Button } from '@/components/ui/button'
 import { getUserAvatarFallback, getUserAvatarStyle } from '@/lib/avatar'
 import { formatTimestampToDate } from '@/lib/format'
 import { translateServerText } from '@/lib/server-error-message'
@@ -32,6 +34,7 @@ import { cn } from '@/lib/utils'
 
 import { taskActionMapper, taskStatusMapper } from '../../lib/mappers'
 import type { TaskLog } from '../../types'
+import { ManualFulfillDialog } from '../dialogs/manual-fulfill-dialog'
 import { TaskDetailsDialog } from '../dialogs/task-details-dialog'
 import { PluginAuthorLink } from '../plugin-author-link'
 import { TaskArtifactsCell } from '../task-artifacts'
@@ -49,23 +52,43 @@ function TaskDetailsCell(props: {
 }) {
   const { t } = useTranslation()
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [manualOpen, setManualOpen] = useState(false)
+  const isManualOrder = props.log.platform === 'manual_image'
+  const isManualPending =
+    isManualOrder &&
+    props.log.status !== 'SUCCESS' &&
+    props.log.status !== 'FAILURE'
 
   return (
     <>
-      <div className='flex max-w-[220px] flex-col items-start gap-1'>
-        <button
-          type='button'
-          className='text-foreground inline-flex items-center gap-1 text-xs font-medium hover:underline'
-          onClick={() => setDialogOpen(true)}
-        >
-          <HugeiconsIcon
-            icon={ViewIcon}
-            className='size-3'
-            strokeWidth={2}
-            aria-hidden='true'
-          />
-          {t('View details')}
-        </button>
+      <div className='flex max-w-[220px] flex-col items-start gap-1.5'>
+        <div className='flex flex-wrap items-center gap-2'>
+          <button
+            type='button'
+            className='text-foreground inline-flex items-center gap-1 text-xs font-medium hover:underline'
+            onClick={() => setDialogOpen(true)}
+          >
+            <HugeiconsIcon
+              icon={ViewIcon}
+              className='size-3'
+              strokeWidth={2}
+              aria-hidden='true'
+            />
+            {t('View details')}
+          </button>
+          {isManualOrder && props.isAdmin ? (
+            <Button
+              type='button'
+              size='sm'
+              variant={isManualPending ? 'default' : 'outline'}
+              className='h-6 gap-1 px-2 text-[11px]'
+              onClick={() => setManualOpen(true)}
+            >
+              <Upload className='size-3' />
+              {isManualPending ? '上传成片交付' : '人工订单详情'}
+            </Button>
+          ) : null}
+        </div>
         {props.log.fail_reason ? (
           <span className='max-w-full truncate text-xs text-red-600 dark:text-red-400'>
             {translateServerText(t, props.log.fail_reason)}
@@ -79,6 +102,13 @@ function TaskDetailsCell(props: {
         open={dialogOpen}
         onOpenChange={setDialogOpen}
       />
+      {isManualOrder && props.isAdmin ? (
+        <ManualFulfillDialog
+          log={props.log}
+          open={manualOpen}
+          onOpenChange={setManualOpen}
+        />
+      ) : null}
     </>
   )
 }

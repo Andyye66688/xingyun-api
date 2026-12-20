@@ -17,14 +17,22 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import {
-  Zap,
-  Shield,
-  Globe,
+  Activity,
   Code,
-  Gauge,
+  Coins,
   DollarSign,
-  Users,
+  Gauge,
+  Globe,
+  Globe2,
   HeartHandshake,
+  PlugZap,
+  Shield,
+  ShieldCheck,
+  SlidersHorizontal,
+  Terminal,
+  Users,
+  UsersRound,
+  Zap,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -32,14 +40,22 @@ import {
  * Map of icon names to Lucide icon components
  */
 const ICON_MAP: Record<string, LucideIcon> = {
-  Zap,
-  Shield,
-  Globe,
+  Activity,
   Code,
-  Gauge,
+  Coins,
   DollarSign,
-  Users,
+  Gauge,
+  Globe,
+  Globe2,
   HeartHandshake,
+  PlugZap,
+  Shield,
+  ShieldCheck,
+  SlidersHorizontal,
+  Terminal,
+  Users,
+  UsersRound,
+  Zap,
 }
 
 /**

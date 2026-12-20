@@ -29,35 +29,41 @@ export function SignIn() {
   const { t } = useTranslation()
   const { redirect } = useSearch({ from: '/(auth)/sign-in' })
   const { status } = useStatus()
+  const allowRegister =
+    !status?.self_use_mode_enabled && status?.register_enabled !== false
 
   return (
-    <AuthLayout>
-      <div className='w-full space-y-8'>
-        <div className='space-y-2'>
-          <h2 className='text-center text-2xl font-semibold tracking-tight sm:text-left'>
-            {t('Sign in')}
+    <AuthLayout mode='sign-in'>
+      <div className='w-full space-y-5'>
+        <div className='space-y-1'>
+          <h2 className='text-foreground text-xl font-bold tracking-tight'>
+            {t('Welcome back')}
           </h2>
-          {!status?.self_use_mode_enabled &&
-            status?.register_enabled !== false && (
-              <p className='text-muted-foreground text-left text-sm sm:text-base'>
-                {t("Don't have an account?")}{' '}
-                <Link
-                  to='/sign-up'
-                  className='hover:text-primary font-medium underline underline-offset-4'
-                >
-                  {t('Sign up')}
-                </Link>
-                .
-              </p>
-            )}
+          <p className='text-muted-foreground text-[13px]'>
+            {t('Sign in to continue to your workspace')}
+          </p>
         </div>
+
+        {allowRegister && (
+          <div className='bg-muted/70 border-border grid grid-cols-2 rounded-[10px] border p-1'>
+            <span className='bg-background text-foreground flex h-8.5 items-center justify-center rounded-[7px] text-sm font-semibold shadow-xs'>
+              {t('Sign in')}
+            </span>
+            <Link
+              to='/sign-up'
+              className='text-muted-foreground hover:text-foreground flex h-8.5 items-center justify-center rounded-[7px] text-sm font-medium transition-colors'
+            >
+              {t('Sign up')}
+            </Link>
+          </div>
+        )}
 
         <UserAuthForm redirectTo={redirect} />
 
         <TermsFooter
           variant='sign-in'
           status={status}
-          className='text-center'
+          className='text-muted-foreground text-center'
         />
       </div>
     </AuthLayout>

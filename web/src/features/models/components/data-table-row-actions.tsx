@@ -16,11 +16,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { Row } from '@tanstack/react-table'
-import { Eye, EyeOff, Trash2 } from 'lucide-react'
+import { Eye, EyeOff, Star, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 
 import { DataTableRowActionMenu } from '@/components/data-table/core/row-action-menu'
 import { Button } from '@/components/ui/button'
@@ -29,6 +30,15 @@ import {
   DropdownMenuShortcut,
 } from '@/components/ui/dropdown-menu'
 import { useCanEditModelPricing } from '@/features/model-pricing/api'
+import { updateSystemOption } from '@/features/system-settings/api'
+import {
+  getOptionValue,
+  useSystemOptions,
+} from '@/features/system-settings/hooks/use-system-options'
+import { handleServerError } from '@/lib/handle-server-error'
+import { ROLE } from '@/lib/roles'
+import { requireServerSuccess } from '@/lib/server-error-message'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { handleToggleModelStatus, isModelEnabled } from '../lib'
 import type { Model } from '../types'
@@ -46,6 +56,47 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
   const { setOpen, setCurrentRow } = useModels()
   const queryClient = useQueryClient()
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
+  const isRoot = useAuthStore((s) => s.auth.user?.role === ROLE.SUPER_ADMIN)
+  const { data: systemOptions } = useSystemOptions(isRoot)
+  const savedOrder = getOptionValue(systemOptions?.data, {
+    'model_square_setting.sort_mode': 'mixed',
+    'model_square_setting.sort_models': [] as string[],
+  })
+  const sortMode = savedOrder['model_square_setting.sort_mode']
+  const pinnedList = savedOrder['model_square_setting.sort_models']
+  const isPinnedRecommended = pinnedList.includes(model.model_name)
+
+  const toggleRecommendedMutation = useMutation({
+    mutationFn: async () => {
+      const next = isPinnedRecommended
+        ? pinnedList.filter((name) => name !== model.model_name)
+        : [model.model_name, ...pinnedList]
+      if (sortMode === 'usage') {
+        requireServerSuccess(
+          await updateSystemOption({
+            key: 'model_square_setting.sort_mode',
+            value: 'mixed',
+          })
+        )
+      }
+      requireServerSuccess(
+        await updateSystemOption({
+          key: 'model_square_setting.sort_models',
+          value: JSON.stringify(next),
+        })
+      )
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['system-options'] })
+      void queryClient.invalidateQueries({ queryKey: ['pricing'] })
+      toast.success(
+        isPinnedRecommended
+          ? `已将 ${model.model_name} 移出推荐模型`
+          : `已将 ${model.model_name} 设为模型广场推荐`
+      )
+    },
+    onError: (err) => handleServerError(err, '更新推荐模型失败'),
+  })
 
   const isEnabled = isModelEnabled(model)
 
@@ -96,6 +147,24 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
               {isEnabled ? <EyeOff size={16} /> : <Eye size={16} />}
             </DropdownMenuShortcut>
           </DropdownMenuItem>
+          {isRoot && (
+            <DropdownMenuItem
+              onClick={() => toggleRecommendedMutation.mutate()}
+              disabled={toggleRecommendedMutation.isPending}
+            >
+              {isPinnedRecommended ? '取消广场推荐' : '设为广场推荐'}
+              <DropdownMenuShortcut>
+                <Star
+                  size={16}
+                  className={
+                    isPinnedRecommended
+                      ? 'fill-amber-400 text-amber-400'
+                      : undefined
+                  }
+                />
+              </DropdownMenuShortcut>
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem
             onSelect={(e) => {
               e.preventDefault()

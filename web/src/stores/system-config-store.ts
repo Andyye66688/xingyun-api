@@ -69,6 +69,12 @@ interface SystemConfigState {
  * System configuration store with automatic persistence
  * Manages system name, logo, footer HTML and loading states
  */
+const LEGACY_DEFAULT_LOGOS = new Set([
+  '/logo.png',
+  '/logo.png?v=20261218',
+  '/logo.png?v=20261218b',
+])
+
 export const useSystemConfigStore = create<SystemConfigState>()(
   persist(
     (set) => ({
@@ -80,16 +86,26 @@ export const useSystemConfigStore = create<SystemConfigState>()(
       loading: true,
       loadedLogoUrl: DEFAULT_LOGO,
       setConfig: (newConfig) =>
-        set((state) => ({
-          config: {
-            ...state.config,
-            ...newConfig,
-            currency: {
-              ...state.config.currency,
-              ...(newConfig.currency ?? {}),
+        set((state) => {
+          const incomingLogo =
+            newConfig.logo && LEGACY_DEFAULT_LOGOS.has(newConfig.logo)
+              ? DEFAULT_LOGO
+              : newConfig.logo
+          const currentLogo = LEGACY_DEFAULT_LOGOS.has(state.config.logo)
+            ? DEFAULT_LOGO
+            : state.config.logo
+          return {
+            config: {
+              ...state.config,
+              ...newConfig,
+              logo: incomingLogo ?? currentLogo,
+              currency: {
+                ...state.config.currency,
+                ...newConfig.currency,
+              },
             },
-          },
-        })),
+          }
+        }),
       setLoadedLogoUrl: (url) => set({ loadedLogoUrl: url }),
       setLoading: (loading) => set({ loading }),
     }),
@@ -99,6 +115,11 @@ export const useSystemConfigStore = create<SystemConfigState>()(
         config: state.config,
         loadedLogoUrl: state.loadedLogoUrl,
       }),
+      onRehydrateStorage: () => (state) => {
+        if (state && LEGACY_DEFAULT_LOGOS.has(state.config.logo)) {
+          state.setConfig({ logo: DEFAULT_LOGO })
+        }
+      },
     }
   )
 )

@@ -29,7 +29,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 
-import { type TopNavLink } from '../types'
+import type { TopNavLink } from '../types'
 
 type TopNavProps = React.HTMLAttributes<HTMLElement> & {
   links: TopNavLink[]
@@ -64,7 +64,7 @@ export function TopNav({ className, links, ...props }: TopNavProps) {
           </DropdownMenuTrigger>
           <DropdownMenuContent side='bottom' align='start'>
             {normalizedLinks.map(
-              ({ title, href, isActive, disabled, external }) => (
+              ({ title, href, icon: Icon, isActive, disabled, external }) => (
                 <DropdownMenuItem
                   key={`${title}-${href}`}
                   render={
@@ -73,17 +73,19 @@ export function TopNav({ className, links, ...props }: TopNavProps) {
                         href={href}
                         target='_blank'
                         rel='noopener noreferrer'
-                        className={!isActive ? 'text-muted-foreground' : ''}
+                        className={`flex items-center gap-2 ${!isActive ? 'text-muted-foreground' : 'text-primary'}`}
                       >
-                        {title}
+                        {Icon && <Icon className='size-4' />}
+                        <span>{title}</span>
                       </a>
                     ) : (
                       <Link
                         to={href}
-                        className={!isActive ? 'text-muted-foreground' : ''}
+                        className={`flex items-center gap-2 ${!isActive ? 'text-muted-foreground' : 'text-primary'}`}
                         disabled={disabled}
                       >
-                        {title}
+                        {Icon && <Icon className='size-4' />}
+                        <span>{title}</span>
                       </Link>
                     )
                   }
@@ -97,32 +99,53 @@ export function TopNav({ className, links, ...props }: TopNavProps) {
       {/* 桌面端水平导航 */}
       <nav
         className={cn(
-          'hidden items-center space-x-4 lg:flex lg:space-x-4 xl:space-x-6',
+          'hidden items-center gap-0.5 lg:flex',
           className
         )}
         {...props}
       >
-        {normalizedLinks.map(({ title, href, isActive, disabled, external }) =>
-          external ? (
-            <a
-              key={`${title}-${href}`}
-              href={href}
-              target='_blank'
-              rel='noopener noreferrer'
-              className={`hover:text-primary text-sm font-medium transition-colors ${isActive ? '' : 'text-muted-foreground'}`}
-            >
-              {title}
-            </a>
-          ) : (
-            <Link
-              key={`${title}-${href}`}
-              to={href}
-              disabled={disabled}
-              className={`hover:text-primary text-sm font-medium transition-colors ${isActive ? '' : 'text-muted-foreground'}`}
-            >
-              {title}
-            </Link>
-          )
+        {normalizedLinks.map(
+          ({ title, href, icon: Icon, isActive, disabled, external }) => {
+            const linkClassName = `group relative flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-all duration-200 ${
+              isActive
+                ? 'text-primary bg-primary/10 shadow-[inset_0_0_0_1px_rgba(99,102,241,0.18)]'
+                : 'text-muted-foreground hover:bg-accent/70 hover:text-primary'
+            }`
+            const content = (
+              <>
+                {Icon && (
+                  <Icon
+                    className={`size-3.5 transition-colors ${
+                      isActive
+                        ? 'text-primary'
+                        : 'text-muted-foreground/80 group-hover:text-primary'
+                    }`}
+                  />
+                )}
+                <span>{title}</span>
+              </>
+            )
+            return external ? (
+              <a
+                key={`${title}-${href}`}
+                href={href}
+                target='_blank'
+                rel='noopener noreferrer'
+                className={linkClassName}
+              >
+                {content}
+              </a>
+            ) : (
+              <Link
+                key={`${title}-${href}`}
+                to={href}
+                disabled={disabled}
+                className={linkClassName}
+              >
+                {content}
+              </Link>
+            )
+          }
         )}
       </nav>
     </>

@@ -17,18 +17,19 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import {
-  Zap,
-  Shield,
-  Globe,
-  Code,
-  Gauge,
-  DollarSign,
-  Users,
-  HeartHandshake,
-} from 'lucide-react'
+  ComputerTerminal01Icon,
+  FlashIcon,
+  Globe02Icon,
+  Shield01Icon,
+  Wallet01Icon,
+} from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Link } from '@tanstack/react-router'
+import { ArrowRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { AnimateInView } from '@/components/animate-in-view'
+import { STUDIO_CHAPTERS } from '@/features/media-studio/curated'
 
 interface FeaturesProps {
   className?: string
@@ -37,205 +38,200 @@ interface FeaturesProps {
 export function Features(_props: FeaturesProps) {
   const { t } = useTranslation()
 
-  const features = [
+  const apiHighlights = [
     {
-      id: 'fast',
-      num: '01',
       title: t('Lightning Fast'),
-      desc: t(
-        'Optimized network architecture ensures millisecond response times'
-      ),
-      span: 'md:col-span-2',
-      icon: <Zap className='size-4 text-blue-400' />,
-      visual: (
-        <div className='mt-4 grid grid-cols-3 gap-2'>
-          {['OpenAI', 'Claude', 'Gemini', 'DeepSeek', 'Qwen', 'Llama'].map(
-            (name) => (
-              <div
-                key={name}
-                className='border-border/30 bg-muted/20 text-muted-foreground flex items-center justify-center rounded-lg border px-3 py-2 text-xs transition-colors duration-300 hover:border-blue-500/30 hover:bg-blue-500/5'
-              >
-                {name}
-              </div>
-            )
-          )}
-        </div>
-      ),
+      desc: t('Optimized network architecture ensures millisecond response times'),
+      icon: FlashIcon,
+      color: 'text-indigo-500 bg-indigo-500/10',
     },
     {
-      id: 'secure',
-      num: '02',
       title: t('Secure & Reliable'),
       desc: t(
         'Enterprise-grade security with comprehensive permission management'
       ),
-      span: 'md:col-span-1',
-      icon: <Shield className='size-4 text-emerald-400' />,
-      visual: (
-        <div className='mt-4 flex items-center justify-center'>
-          <div className='relative'>
-            <div className='flex size-16 items-center justify-center rounded-2xl border border-emerald-500/20 bg-emerald-500/5'>
-              <Shield
-                className='size-7 text-emerald-500/70'
-                strokeWidth={1.5}
-              />
-            </div>
-            <div className='absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-emerald-500'>
-              <svg
-                className='size-2.5 text-white'
-                fill='none'
-                viewBox='0 0 24 24'
-                stroke='currentColor'
-                strokeWidth={3}
-              >
-                <path
-                  strokeLinecap='round'
-                  strokeLinejoin='round'
-                  d='m4.5 12.75 6 6 9-13.5'
-                />
-              </svg>
-            </div>
-          </div>
-        </div>
+      icon: Shield01Icon,
+      color: 'text-emerald-500 bg-emerald-500/10',
+    },
+    {
+      title: t('Global Compatibility'),
+      desc: t(
+        'Supports OpenAI, Claude, Gemini, Midjourney, and more via standard APIs'
       ),
+      icon: Globe02Icon,
+      color: 'text-sky-500 bg-sky-500/10',
     },
     {
-      id: 'global',
-      num: '03',
-      title: t('Global Coverage'),
-      desc: t('Multi-region deployment for stable global access'),
-      span: 'md:col-span-1',
-      icon: <Globe className='size-4 text-violet-400' />,
-      visual: (
-        <div className='mt-4 space-y-2'>
-          {[t('Load Balancing'), t('Rate Limiting'), t('Cost Tracking')].map(
-            (step, i) => (
-              <div key={step} className='flex items-center gap-2'>
-                <div
-                  className={`flex size-6 items-center justify-center rounded-full text-[10px] font-bold ${
-                    i === 1
-                      ? 'border border-blue-500/30 bg-blue-500/20 text-blue-500'
-                      : 'border-border/40 bg-muted text-muted-foreground border'
-                  }`}
-                >
-                  {i + 1}
-                </div>
-                <div className='bg-border/40 h-px flex-1' />
-                <span className='text-muted-foreground text-xs'>{step}</span>
-              </div>
-            )
-          )}
-        </div>
+      title: t('Cost-effective'),
+      desc: t(
+        'Flexible pay-as-you-go billing with real-time cost tracking and quotas'
       ),
-    },
-    {
-      id: 'developer',
-      num: '04',
-      title: t('Developer Friendly'),
-      desc: t('Compatible API routes for common AI application workflows'),
-      span: 'md:col-span-2',
-      icon: <Code className='size-4 text-amber-400' />,
-      visual: (
-        <div className='mt-4 flex items-center gap-3'>
-          <div className='flex -space-x-2'>
-            {['API', 'SDK', 'CLI', 'Docs'].map((n) => (
-              <div
-                key={n}
-                className='border-background from-muted to-muted/60 text-muted-foreground flex size-8 items-center justify-center rounded-full border-2 bg-gradient-to-br text-[9px] font-bold'
-              >
-                {n}
-              </div>
-            ))}
-          </div>
-          <div className='text-muted-foreground flex items-center gap-1.5 text-xs'>
-            <Code className='size-3.5 text-blue-500' />
-            {t('Multi-protocol Compatible')}
-          </div>
-        </div>
-      ),
-    },
-  ]
-
-  const additionalFeatures = [
-    {
-      icon: <Gauge className='size-5' strokeWidth={1.5} />,
-      title: t('High Performance'),
-      desc: t('Support for high concurrency with automatic load balancing'),
-    },
-    {
-      icon: <DollarSign className='size-5' strokeWidth={1.5} />,
-      title: t('Transparent Billing'),
-      desc: t('Pay-as-you-go with real-time usage monitoring'),
-    },
-    {
-      icon: <Users className='size-5' strokeWidth={1.5} />,
-      title: t('Team Collaboration'),
-      desc: t('Multi-user management with flexible permission allocation'),
-    },
-    {
-      icon: <HeartHandshake className='size-5' strokeWidth={1.5} />,
-      title: t('Open Source'),
-      desc: t('Community driven, self-hosted, and extensible'),
+      icon: Wallet01Icon,
+      color: 'text-amber-500 bg-amber-500/10',
     },
   ]
 
   return (
-    <section className='relative z-10 px-6 py-24 md:py-32'>
-      <div className='mx-auto max-w-6xl'>
-        <AnimateInView className='mb-16 max-w-lg'>
-          <p className='text-muted-foreground mb-3 text-xs font-medium tracking-widest uppercase'>
-            {t('Core Features')}
-          </p>
-          <h2 className='text-2xl leading-tight font-bold tracking-tight md:text-3xl'>
-            {t('Built for developers,')}
-            <br />
-            {t('designed for scale')}
-          </h2>
-        </AnimateInView>
+    <div className='relative z-10'>
+      {/* 1. Four Studio Chapters (ai-hub-studio inspired) */}
+      <section className='px-4 py-12 md:px-8'>
+        <div className='mx-auto max-w-[1440px]'>
+          <AnimateInView className='mb-8 flex flex-wrap items-end justify-between gap-4'>
+            <div>
+              <div className='hh-sec-eyebrow'>THE STUDIO</div>
+              <h2 className='mt-2 text-2xl font-extrabold tracking-tight md:text-4xl'>
+                四座工作台，贯通从灵感到成片
+              </h2>
+            </div>
+            <p className='text-muted-foreground max-w-md text-sm leading-relaxed'>
+              所有主流对话、生图、视频与模型调度在同一工作台流转，统一密钥与计费体系，不再反复切换平台。
+            </p>
+          </AnimateInView>
 
-        {/* Bento grid */}
-        <div className='border-border/40 bg-border/40 grid gap-px overflow-hidden rounded-xl border md:grid-cols-3'>
-          {features.map((f, i) => (
-            <AnimateInView
-              key={f.id}
-              delay={i * 100}
-              animation='scale-in'
-              className={`bg-background group hover:bg-muted/20 p-7 transition-colors duration-300 md:p-8 ${f.span}`}
-            >
-              <div className='mb-3 flex items-center gap-3'>
-                <span className='border-border/40 bg-muted text-muted-foreground flex size-7 items-center justify-center rounded-md border text-[10px] font-semibold tabular-nums'>
-                  {f.num}
+          <div className='hh-chapters'>
+            {STUDIO_CHAPTERS.map((chap) => (
+              <Link
+                key={chap.no}
+                to={chap.to}
+                className={`hh-chap ${chap.wide ? 'wide' : ''}`}
+              >
+                <img src={chap.img} alt={chap.title} loading='lazy' />
+                <span className='hh-chap-no'>{chap.no}</span>
+                <span className='hh-chap-go'>
+                  <ArrowRight className='size-4.5' />
                 </span>
-                <h3 className='text-sm font-semibold'>{f.title}</h3>
-              </div>
-              <p className='text-muted-foreground text-sm leading-relaxed'>
-                {f.desc}
-              </p>
-              {f.visual}
-            </AnimateInView>
-          ))}
+                <div className='relative z-10 max-w-xl'>
+                  <div className='font-mono text-xs font-bold tracking-[0.2em] text-white/70 uppercase'>
+                    {chap.eyebrow}
+                  </div>
+                  <h3
+                    className={`mt-2.5 font-extrabold tracking-tight text-white ${
+                      chap.wide ? 'text-2xl md:text-4xl' : 'text-2xl'
+                    }`}
+                  >
+                    {chap.title}
+                  </h3>
+                  <p className='mt-2.5 mb-4 text-sm leading-relaxed text-zinc-300/80'>
+                    {chap.desc}
+                  </p>
+                  <div className='flex flex-wrap gap-1.5'>
+                    {chap.tags.map((tag) => (
+                      <span
+                        key={tag}
+                        className='inline-flex h-6 items-center rounded-full border border-white/15 bg-white/8 px-3 text-xs font-medium text-white/90 backdrop-blur-sm'
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
         </div>
+      </section>
 
-        {/* Additional features row */}
-        <div className='mt-12 grid grid-cols-2 gap-8 md:grid-cols-4 md:gap-12'>
-          {additionalFeatures.map((f, i) => (
-            <AnimateInView
-              key={f.title}
-              delay={i * 100}
-              animation='fade-up'
-              className='flex flex-col items-center text-center'
-            >
-              <div className='text-muted-foreground border-border/50 bg-muted/30 group-hover:text-foreground mb-3 flex size-12 items-center justify-center rounded-xl border transition-colors'>
-                {f.icon}
+      {/* 2. API Relay Split Showcase */}
+      <section className='px-4 py-12 md:px-8'>
+        <div className='mx-auto max-w-[1440px]'>
+          <div className='mb-8 flex flex-wrap items-end justify-between gap-4'>
+            <div>
+              <div className='hh-sec-eyebrow'>API RELAY</div>
+              <h2 className='mt-2 text-2xl font-extrabold tracking-tight md:text-4xl'>
+                {t('Powerful Features for')}{' '}
+                <span className='bg-gradient-to-r from-indigo-600 via-sky-500 to-orange-500 bg-clip-text text-transparent dark:from-indigo-400 dark:via-sky-400 dark:to-amber-400'>
+                  {t('Modern AI')}
+                </span>
+              </h2>
+            </div>
+            <p className='text-muted-foreground max-w-md text-sm leading-relaxed'>
+              {t('Everything you need to connect and manage your AI services.')}
+            </p>
+          </div>
+
+          <div className='grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12'>
+            {/* Highlights Grid */}
+            <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-7'>
+              {apiHighlights.map((item) => (
+                <div
+                  key={item.title}
+                  className='border-border/75 bg-card/75 hover:border-primary/35 flex flex-col justify-between rounded-2xl border p-6 shadow-xs transition duration-200 hover:-translate-y-0.5'
+                >
+                  <div>
+                    <div
+                      className={`mb-4 flex size-10 items-center justify-center rounded-xl ${item.color}`}
+                    >
+                      <HugeiconsIcon
+                        icon={item.icon}
+                        strokeWidth={1.8}
+                        className='size-5'
+                      />
+                    </div>
+                    <h3 className='text-base font-bold tracking-tight'>
+                      {item.title}
+                    </h3>
+                    <p className='text-muted-foreground mt-1.5 text-sm leading-relaxed'>
+                      {item.desc}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Clean Dark Terminal Example Card */}
+            <div className='border-border/80 flex flex-col justify-between overflow-hidden rounded-2xl border bg-[#0c0e14] text-zinc-100 shadow-lg lg:col-span-5'>
+              <div className='flex items-center justify-between border-b border-white/10 bg-white/[0.03] px-4 py-3'>
+                <div className='flex items-center gap-2'>
+                  <span className='size-2.5 rounded-full bg-rose-500/80' />
+                  <span className='size-2.5 rounded-full bg-amber-400/80' />
+                  <span className='size-2.5 rounded-full bg-emerald-400/80' />
+                </div>
+                <span className='font-mono text-[11px] text-zinc-400'>
+                  POST /v1/chat/completions
+                </span>
+                <HugeiconsIcon
+                  icon={ComputerTerminal01Icon}
+                  strokeWidth={1.8}
+                  className='size-4 text-sky-400'
+                />
               </div>
-              <h3 className='mb-1.5 text-sm font-semibold'>{f.title}</h3>
-              <p className='text-muted-foreground max-w-[200px] text-xs leading-relaxed'>
-                {f.desc}
-              </p>
-            </AnimateInView>
-          ))}
+
+              <pre className='overflow-x-auto p-5 font-mono text-xs leading-6 text-sky-100/90'>
+                <code>{`curl /v1/chat/completions \\
+  -H "Authorization: Bearer sk-your-key" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "model": "gpt-4o",
+    "stream": true,
+    "messages": [
+      { "role": "user", "content": "Hello!" }
+    ]
+  }'`}</code>
+              </pre>
+
+              <div className='flex flex-wrap items-center justify-between gap-3 border-t border-white/10 bg-white/[0.02] px-5 py-3.5'>
+                <span className='text-xs text-zinc-400'>
+                  {t('Standard OpenAI API')} · Claude · Gemini
+                </span>
+                <div className='flex items-center gap-2'>
+                  <Link
+                    to='/pricing'
+                    className='rounded-lg border border-white/15 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-white/10'
+                  >
+                    {t('View Pricing')}
+                  </Link>
+                  <Link
+                    to='/keys'
+                    className='rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-zinc-200'
+                  >
+                    {t('API Key')}
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </div>
   )
 }

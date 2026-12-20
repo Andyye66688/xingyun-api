@@ -1,6 +1,8 @@
 package common
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"flag"
 	"fmt"
 	"log"
@@ -29,6 +31,32 @@ func printHelp() {
 	fmt.Println("Usage: newapi [--port <port>] [--log-dir <log directory>] [--version] [--help]")
 }
 
+func loadOrCreatePersistentSessionSecret(sqlitePath string) (string, error) {
+	dbPath, _, _ := strings.Cut(strings.TrimSpace(sqlitePath), "?")
+	if dbPath == "" || dbPath == ":memory:" || strings.HasPrefix(dbPath, "file::memory:") {
+		return "", nil
+	}
+	dir := filepath.Dir(dbPath)
+	secretPath := filepath.Join(dir, ".session_secret")
+	if raw, err := os.ReadFile(secretPath); err == nil {
+		if existing := strings.TrimSpace(string(raw)); len(existing) >= 16 {
+			return existing, nil
+		}
+	}
+	var buf [32]byte
+	if _, err := rand.Read(buf[:]); err != nil {
+		return "", err
+	}
+	secret := hex.EncodeToString(buf[:])
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(secretPath, []byte(secret+"\n"), 0o600); err != nil {
+		return "", err
+	}
+	return secret, nil
+}
+
 func InitEnv() {
 	flag.Parse()
 
@@ -50,6 +78,10 @@ func InitEnv() {
 	DefaultLanguage = os.Getenv("DEFAULT_LANGUAGE")
 	SetLogLanguage(DefaultLanguage)
 
+	if os.Getenv("SQLITE_PATH") != "" {
+		SQLitePath = sqliteDSN(os.Getenv("SQLITE_PATH"))
+	}
+
 	if os.Getenv("SESSION_SECRET") != "" {
 		ss := os.Getenv("SESSION_SECRET")
 		if ss == "random_string" {
@@ -58,6 +90,8 @@ func InitEnv() {
 		} else {
 			SessionSecret = ss
 		}
+	} else if persistentSecret, err := loadOrCreatePersistentSessionSecret(SQLitePath); err == nil && persistentSecret != "" {
+		SessionSecret = persistentSecret
 	}
 	if os.Getenv("CRYPTO_SECRET") != "" {
 		CryptoSecret = os.Getenv("CRYPTO_SECRET")
@@ -68,9 +102,6 @@ func InitEnv() {
 		log.Fatal(err)
 	}
 	initUserSessionSettings()
-	if os.Getenv("SQLITE_PATH") != "" {
-		SQLitePath = sqliteDSN(os.Getenv("SQLITE_PATH"))
-	}
 	if *LogDir != "" {
 		var err error
 		*LogDir, err = filepath.Abs(*LogDir)

@@ -29,6 +29,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 @import './theme.css';
 @import './theme-presets.css';
+@import './studio-cinema.css';
 
 @layer base {
   :root {
@@ -742,6 +743,74 @@ For commercial licensing, please contact support@quantumnous.com
 
 @media (prefers-reduced-motion: reduce) {
   .auto-group-flow-border {
+    display: none;
+  }
+}
+
+/* ── Pricing card flowing light edge ──
+ * A comet-like highlight that circles a card's rounded perimeter forever,
+ * colored per billing tier via --pc-flow-color. Two layers: a crisp
+ * mask-clipped ring (border-accurate) plus a blurred, slightly wider
+ * "glow" halo riding the same angle so the light actually looks like it
+ * is radiating off the edge rather than just a painted gradient line. */
+@property --pc-flow-angle {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 0deg;
+}
+
+@keyframes pc-flow-travel {
+  to {
+    --pc-flow-angle: 360deg;
+  }
+}
+
+.pc-flow-ring {
+  position: absolute;
+  inset: -2px;
+  z-index: 1;
+  border-radius: inherit;
+  padding: 2.5px;
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--pc-flow-angle),
+    transparent 0deg,
+    color-mix(in oklch, var(--pc-flow-color, var(--primary)) 18%, transparent) 190deg,
+    color-mix(in oklch, var(--pc-flow-color, var(--primary)) 45%, transparent) 250deg,
+    color-mix(in oklch, var(--pc-flow-color, var(--primary)) 85%, transparent) 300deg,
+    color-mix(in oklch, white 55%, var(--pc-flow-color, var(--primary))) 332deg,
+    var(--pc-flow-color, var(--primary)) 348deg,
+    color-mix(in oklch, var(--pc-flow-color, var(--primary)) 70%, transparent) 358deg,
+    transparent 360deg
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: pc-flow-travel var(--pc-flow-duration, 5.5s) linear infinite;
+}
+
+.pc-flow-ring::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--pc-flow-angle),
+    transparent 0deg 260deg,
+    color-mix(in oklch, var(--pc-flow-color, var(--primary)) 80%, transparent) 320deg,
+    transparent 360deg
+  );
+  filter: blur(9px);
+  opacity: 0.9;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pc-flow-ring {
     display: none;
   }
 }

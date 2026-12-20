@@ -112,6 +112,10 @@ func sweepTimedOutTasks(ctx context.Context) {
 	timedOutCount := 0
 
 	for _, task := range tasks {
+		if task.Platform == constant.TaskPlatformManualImage {
+			// Manual fulfillment orders wait for an administrator upload or explicit refund.
+			continue
+		}
 		isLegacy := task.SubmitTime > 0 && task.SubmitTime < model.TaskRefundLegacyCutoff
 
 		oldStatus := task.Status
@@ -184,6 +188,10 @@ func RunTaskPollingOnce(ctx context.Context, report func(processed, total int)) 
 	for platform, tasks := range platformTask {
 		if ctx.Err() != nil {
 			break
+		}
+		if platform == constant.TaskPlatformManualImage {
+			processedPlatforms++
+			continue
 		}
 		if report != nil {
 			report(processedPlatforms, totalPlatforms)

@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { ChevronRight } from 'lucide-react'
 import { memo, useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useReducedMotion } from 'motion/react'
 
 import { CopyButton } from '@/components/copy-button'
 import { Button } from '@/components/ui/button'
@@ -41,6 +42,12 @@ import { isTokenBasedModel } from '../lib/model-helpers'
 import { withBasePricing } from '../lib/plugin-pricing'
 import { formatPrice, formatRequestPrice } from '../lib/price'
 import { taskPriceLabel, taskUsageUnitLabel } from '../lib/task-price-display'
+import {
+  CARD_THEME,
+  resolveCardBillingPrefix,
+  resolveVideoModelSpecs,
+  resolveVideoTierChips,
+} from '../lib/video-model-specs'
 import type { PricingModel, PriceType, TokenUnit } from '../types'
 import { ModelBillingModeBadge } from './model-billing-mode-badge'
 import { ModelPerfBadge, type ModelPerfBadgeData } from './model-perf-badge'
@@ -59,6 +66,7 @@ export interface ModelCardProps {
 export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   const { t, i18n } = useTranslation()
   const tokenUnit = props.tokenUnit ?? DEFAULT_TOKEN_UNIT
+  const shouldReduceMotion = useReducedMotion()
   const priceRate = props.priceRate ?? 1
   const usdExchangeRate = props.usdExchangeRate ?? 1
   const showRechargePrice = props.showRechargePrice ?? false
@@ -73,6 +81,16 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   const modelIcon = modelIconKey ? getLobeIcon(modelIconKey, 28) : null
   const initial = props.model.model_name?.charAt(0).toUpperCase() || '?'
   const isUnconfiguredTaskUsage = isUnconfiguredTaskUsageModel(model)
+  const billingPrefix = resolveCardBillingPrefix(model, isTokenBased)
+  const {
+    rim: cardRimClass,
+    wash: cardWash,
+    pricingBox,
+    pricingDivider,
+    priceNum,
+    flow: flowColor,
+    flowDuration,
+  } = CARD_THEME[billingPrefix.label]
   const billingTime = useBillingTime(model.billing_expr)
   const currency = useSystemConfigStore((state) => state.config.currency)
   const dynamicPriceOptions = useMemo(
@@ -105,6 +123,13 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   )
   const cardExamplePrice = useMemo(
     () => getCardExamplePrice(model, dynamicPriceOptions),
+    // Currency is read indirectly by the price formatter.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [model, dynamicPriceOptions, currency]
+  )
+  const videoSpecs = useMemo(() => resolveVideoModelSpecs(model), [model])
+  const videoTierChips = useMemo(
+    () => resolveVideoTierChips(model, dynamicPriceOptions),
     // Currency is read indirectly by the price formatter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [model, dynamicPriceOptions, currency]
@@ -169,7 +194,12 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                       {label}
                     </span>
                   )}
-                  <span className='flex flex-wrap items-baseline gap-x-1 font-mono text-sm font-semibold tabular-nums'>
+                  <span
+                    className={cn(
+                      'flex flex-wrap items-baseline gap-x-1 font-sans text-[17px] leading-tight font-bold tabular-nums',
+                      priceNum
+                    )}
+                  >
                     <span>{entry.formattedRange ?? entry.formatted}</span>
                     <span className='text-muted-foreground text-xs font-normal whitespace-nowrap'>
                       {' '}
@@ -232,7 +262,12 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
     priceSummary = prices.map((price) => (
       <div key={price.type} className='flex min-w-0 flex-col gap-1'>
         <span className='text-muted-foreground text-xs'>{price.label}</span>
-        <span className='font-mono text-sm font-semibold tabular-nums'>
+        <span
+          className={cn(
+            'font-sans text-[17px] leading-tight font-bold tabular-nums',
+            priceNum
+          )}
+        >
           {formatPrice(
             model,
             price.type,
@@ -252,7 +287,12 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   } else {
     priceSummary = (
       <div className='col-span-full flex min-w-0 flex-col gap-1'>
-        <span className='font-mono text-sm font-semibold tabular-nums'>
+        <span
+          className={cn(
+            'font-sans text-[17px] leading-tight font-bold tabular-nums',
+            priceNum
+          )}
+        >
           {formatRequestPrice(
             model,
             showRechargePrice,
@@ -269,12 +309,30 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
     )
   }
 
+  const hideRedundantTaskRanges = Boolean(
+    videoSpecs && videoTierChips.length > 1
+  )
+
   return (
-    <Card className='hover:ring-foreground/20 h-full min-w-0 gap-3 transition-colors'>
-      <CardHeader className='flex flex-row items-start gap-3'>
+    <div
+      className='relative isolate h-full min-w-0 rounded-2xl'
+      style={{
+        ['--pc-flow-color' as string]: flowColor,
+        ['--pc-flow-duration' as string]: flowDuration,
+      }}
+    >
+      {!shouldReduceMotion && <span aria-hidden className='pc-flow-ring' />}
+      <Card
+        className={cn(
+          'relative h-full min-w-0 gap-3.5 overflow-hidden rounded-2xl border pt-0 transition-all',
+          cardRimClass,
+          cardWash
+        )}
+      >
+      <CardHeader className='flex flex-row items-start gap-3 pt-1 pb-0'>
         <div
           aria-hidden
-          className='bg-muted/50 flex size-10 shrink-0 items-center justify-center rounded-lg'
+          className='border-border/60 bg-background flex size-10 shrink-0 items-center justify-center rounded-xl border shadow-xs'
         >
           {modelIcon || (
             <span className='text-muted-foreground text-sm font-bold'>
@@ -283,31 +341,123 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
           )}
         </div>
         <div className='min-w-0 flex-1'>
-          <h3
-            className='line-clamp-2 font-mono text-[15px] leading-snug font-semibold [overflow-wrap:anywhere]'
-            title={props.model.model_name}
-          >
-            {props.model.model_name}
-          </h3>
-          {props.model.vendor_name && (
-            <p
-              className='text-muted-foreground mt-1 truncate text-xs'
-              title={props.model.vendor_name}
+          <div className='flex flex-wrap items-center gap-1.5'>
+            <span
+              className={cn(
+                'inline-flex shrink-0 items-center rounded-md border px-1.5 py-0.5 text-[11px] leading-none font-semibold',
+                billingPrefix.toneClass
+              )}
             >
-              {props.model.vendor_name}
-            </p>
-          )}
+              {billingPrefix.label}
+            </span>
+            <h3
+              className='line-clamp-2 min-w-0 font-sans text-[15px] leading-snug font-semibold tracking-tight [overflow-wrap:anywhere]'
+              title={props.model.model_name}
+            >
+              {props.model.model_name}
+            </h3>
+          </div>
+          <div className='mt-1.5 flex flex-wrap items-center gap-1.5'>
+            {videoSpecs?.highlightBadge && (
+              <span className='inline-flex items-center rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-semibold text-white shadow-sm shadow-rose-500/30 dark:bg-rose-500/90'>
+                {videoSpecs.highlightBadge}
+              </span>
+            )}
+            {props.model.vendor_name && (
+              <span
+                className='text-muted-foreground truncate text-xs font-medium'
+                title={props.model.vendor_name}
+              >
+                {props.model.vendor_name}
+              </span>
+            )}
+            {endpoints.includes('openai-video') && (
+              <span className='inline-flex items-center rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] font-semibold text-white shadow-sm shadow-indigo-500/30 dark:bg-indigo-500'>
+                视频生成
+              </span>
+            )}
+            {videoSpecs?.displayName && (
+              <span className='text-muted-foreground/80 truncate text-[11px]'>
+                · {videoSpecs.displayName}
+              </span>
+            )}
+          </div>
         </div>
         <CopyButton
           value={props.model.model_name}
           tooltip={t('Copy model name')}
-          className='size-7'
+          className='size-7 shrink-0'
           iconClassName='size-3.5'
         />
       </CardHeader>
       <CardContent className='flex flex-1 flex-col gap-3'>
+        <div
+          role='group'
+          aria-label={t('Pricing')}
+          className={cn(
+            'flex min-w-0 flex-col gap-2.5 rounded-xl border px-3.5 py-3',
+            pricingBox
+          )}
+        >
+          {videoTierChips.length > 0 && (
+            <div
+              aria-label='分档费率'
+              className='grid grid-cols-[repeat(auto-fit,minmax(94px,1fr))] gap-x-3 gap-y-2'
+            >
+              {videoTierChips.map((chip) => (
+                <div key={chip.key} className='min-w-0'>
+                  <div className='text-muted-foreground text-[11px] font-medium'>
+                    {chip.tierLabel}
+                  </div>
+                  <div
+                    className={cn(
+                      'whitespace-nowrap text-[15px] leading-tight font-bold tabular-nums',
+                      priceNum
+                    )}
+                  >
+                    {chip.priceText}
+                    {chip.unitLabel && (
+                      <span className='text-muted-foreground ml-0.5 text-[11px] font-normal'>
+                        {chip.unitLabel}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {!hideRedundantTaskRanges && (
+            <div className='grid grid-cols-[repeat(auto-fit,minmax(88px,1fr))] gap-x-3 gap-y-2'>
+              {priceSummary}
+            </div>
+          )}
+          <div
+            className={cn(
+              'flex flex-wrap items-center justify-between gap-2 border-t pt-1.5 text-[11px]',
+              pricingDivider
+            )}
+          >
+            <ModelBillingModeBadge model={props.model} appearance='caption' />
+            {dynamicSummary?.providerCount ? (
+              <span className='text-muted-foreground break-words'>
+                {t('{{count}} providers', {
+                  count: dynamicSummary.providerCount,
+                })}
+                {dynamicSummary.hasUnconfiguredProviders &&
+                  ` · ${t('Not configured for some providers')}`}
+              </span>
+            ) : (
+              groups[0] && (
+                <span className='text-muted-foreground truncate'>
+                  价格分组: {groups[0]}
+                </span>
+              )
+            )}
+          </div>
+        </div>
+
         <div className='flex min-w-0 flex-col gap-1.5'>
-          <p className='text-muted-foreground line-clamp-2 text-[13px] leading-5 break-words'>
+          <p className='text-muted-foreground line-clamp-3 text-[13px] leading-5 break-words'>
             {props.model.description || t('No description available.')}
           </p>
           {tags.length > 0 && (
@@ -328,29 +478,55 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
             </div>
           )}
         </div>
-        <div
-          role='group'
-          aria-label={t('Pricing')}
-          className='mt-auto flex min-w-0 flex-col gap-1.5'
-        >
-          <ModelBillingModeBadge model={props.model} appearance='caption' />
-          {dynamicSummary?.providerCount && (
-            <span className='text-muted-foreground text-xs break-words'>
-              {t('{{count}} providers', {
-                count: dynamicSummary.providerCount,
-              })}
-              {dynamicSummary.hasUnconfiguredProviders &&
-                ` · ${t('Not configured for some providers')}`}
-            </span>
-          )}
-          <div className='grid grid-cols-[repeat(auto-fit,minmax(88px,1fr))] gap-x-3 gap-y-2'>
-            {priceSummary}
-          </div>
-        </div>
+
+        {videoSpecs && (
+          <dl
+            aria-label='核心参数'
+            className='border-border/50 grid grid-cols-2 gap-x-4 gap-y-2.5 border-t pt-2.5 text-xs'
+          >
+            <div className='min-w-0 space-y-0.5'>
+              <dt className='text-muted-foreground text-[11px]'>生成模式</dt>
+              <dd className='text-foreground leading-snug font-medium break-words'>
+                {videoSpecs.modes}
+              </dd>
+            </div>
+            <div className='min-w-0 space-y-0.5'>
+              <dt className='text-muted-foreground text-[11px]'>分辨率</dt>
+              <dd className='text-foreground leading-snug font-medium break-words'>
+                {videoSpecs.resolutions}
+              </dd>
+            </div>
+            <div className='min-w-0 space-y-0.5'>
+              <dt className='text-muted-foreground text-[11px]'>视频时长</dt>
+              <dd className='text-foreground leading-snug font-medium break-words'>
+                {videoSpecs.duration}
+              </dd>
+            </div>
+            <div className='min-w-0 space-y-0.5'>
+              <dt className='text-muted-foreground text-[11px]'>参考素材上限</dt>
+              <dd className='text-foreground leading-snug font-medium break-words'>
+                {videoSpecs.refLimits}
+              </dd>
+            </div>
+            <div className='min-w-0 space-y-0.5'>
+              <dt className='text-muted-foreground text-[11px]'>画面比例</dt>
+              <dd className='text-foreground leading-snug font-medium break-words'>
+                {videoSpecs.aspectRatios}
+              </dd>
+            </div>
+            <div className='min-w-0 space-y-0.5'>
+              <dt className='text-muted-foreground text-[11px]'>提示词上限</dt>
+              <dd className='text-foreground leading-snug font-medium break-words'>
+                {videoSpecs.promptLimit}
+              </dd>
+            </div>
+          </dl>
+        )}
+
         {(groups.length > 0 || endpoints.length > 0) && (
           <dl
             className={cn(
-              'grid min-w-0 grid-cols-2 gap-3 text-xs',
+              'border-border/45 mt-auto grid min-w-0 grid-cols-2 gap-3 border-t pt-2.5 text-xs',
               (groups.length === 0 || endpoints.length === 0) && 'grid-cols-1'
             )}
           >
@@ -405,6 +581,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
           <Button
             variant='ghost'
             size='sm'
+            className='text-sky-600 hover:bg-sky-50 hover:text-sky-700 dark:text-sky-400 dark:hover:bg-sky-500/10'
             onClick={() => props.onClick(props.model.model_name || '')}
           >
             {t('Details')}
@@ -412,6 +589,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
           </Button>
         </ModelPerfBadge>
       </CardFooter>
-    </Card>
+      </Card>
+    </div>
   )
 })

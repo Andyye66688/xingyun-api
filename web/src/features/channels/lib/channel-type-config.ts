@@ -20,6 +20,7 @@ import {
   CHANNEL_TYPES,
   CHANNEL_TYPE_VLLM,
   CHANNEL_TYPE_SGLANG,
+  CHANNEL_TYPE_MANUAL_IMAGE,
 } from '../constants'
 
 // ============================================================================
@@ -178,6 +179,15 @@ export const CHANNEL_TYPE_CONFIGS: Record<number, ChannelTypeConfig> = {
       baseUrl: 'Base URL is required for this channel type',
       key: 'Enter API key for this channel',
       models: 'Models',
+    },
+  },
+  [CHANNEL_TYPE_MANUAL_IMAGE]: {
+    id: CHANNEL_TYPE_MANUAL_IMAGE,
+    name: CHANNEL_TYPES[CHANNEL_TYPE_MANUAL_IMAGE],
+    icon: 'Midjourney',
+    hints: {
+      key: 'Optional internal marker (leave empty for automatic manual-fulfill)',
+      models: 'Models routed to manual image fulfillment queue',
     },
   },
 }

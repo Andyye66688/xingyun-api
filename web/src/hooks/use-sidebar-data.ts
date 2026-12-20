@@ -17,31 +17,60 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import {
-  Activity,
-  Box,
-  ClipboardList,
-  CreditCard,
-  FileText,
-  FlaskConical,
-  Key,
-  LayoutDashboard,
-  ListTodo,
-  MessageSquare,
-  PlugZap,
-  Radio,
-  ServerCog,
-  Settings,
-  ShieldCheck,
-  Ticket,
-  User,
-  Users,
-  Wallet,
-  Workflow,
-} from 'lucide-react'
+  Analytics02Icon,
+  CheckListIcon,
+  CpuChargeIcon,
+  CreditCardIcon,
+  CubeIcon,
+  DashboardBrowsingIcon,
+  File02Icon,
+  GitBranchIcon,
+  Key01Icon,
+  LockKeyIcon,
+  PuzzleIcon,
+  Route02Icon,
+  Settings02Icon,
+  Shield01Icon,
+  Ticket02Icon,
+  UserCircleIcon,
+  UserGroupIcon,
+  Wallet01Icon,
+} from '@hugeicons/core-free-icons'
+import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react'
+import { createElement } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { SidebarBadges, SidebarData } from '@/components/layout/types'
 import { ROLE } from '@/lib/roles'
+
+function createSidebarIcon(icon: IconSvgElement) {
+  return function SidebarHugeIcon(props: { className?: string }) {
+    return createElement(HugeiconsIcon, {
+      icon,
+      strokeWidth: 1.8,
+      className: props.className,
+    })
+  }
+}
+
+const OverviewIcon = createSidebarIcon(DashboardBrowsingIcon)
+const DashboardIcon = createSidebarIcon(Analytics02Icon)
+const ApiKeysIcon = createSidebarIcon(Key01Icon)
+const UsageLogsIcon = createSidebarIcon(File02Icon)
+const AuditLogsIcon = createSidebarIcon(Shield01Icon)
+const TaskLogsIcon = createSidebarIcon(CheckListIcon)
+const WalletIcon = createSidebarIcon(Wallet01Icon)
+const ProfileIcon = createSidebarIcon(UserCircleIcon)
+const SecurityIcon = createSidebarIcon(LockKeyIcon)
+const ChannelsIcon = createSidebarIcon(Route02Icon)
+const ModelsIcon = createSidebarIcon(CubeIcon)
+const UsersIcon = createSidebarIcon(UserGroupIcon)
+const RedemptionIcon = createSidebarIcon(Ticket02Icon)
+const SubscriptionsIcon = createSidebarIcon(CreditCardIcon)
+const SystemInfoIcon = createSidebarIcon(CpuChargeIcon)
+const PluginsIcon = createSidebarIcon(PuzzleIcon)
+const RequestProcessingIcon = createSidebarIcon(GitBranchIcon)
+const SystemSettingsIcon = createSidebarIcon(Settings02Icon)
 
 /**
  * Root navigation groups for the application sidebar.
@@ -55,56 +84,40 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
   return {
     navGroups: [
       {
-        id: 'chat',
-        title: t('Chat'),
-        items: [
-          {
-            title: t('Playground'),
-            url: '/playground',
-            icon: FlaskConical,
-          },
-          {
-            title: t('Chat'),
-            icon: MessageSquare,
-            type: 'chat-presets',
-          },
-        ],
-      },
-      {
         id: 'general',
         title: t('General'),
         items: [
           {
             title: t('Overview'),
             url: '/dashboard/overview',
-            icon: Activity,
+            icon: OverviewIcon,
           },
           {
             title: t('Dashboard'),
             url: '/dashboard/models',
-            icon: LayoutDashboard,
+            icon: DashboardIcon,
           },
           {
             title: t('API Keys'),
             url: '/keys',
-            icon: Key,
+            icon: ApiKeysIcon,
           },
           {
             title: t('Usage Logs'),
             url: '/usage-logs/common',
-            icon: FileText,
+            icon: UsageLogsIcon,
           },
           {
             title: t('Audit Logs'),
             url: '/usage-logs/audit',
-            icon: ClipboardList,
+            icon: AuditLogsIcon,
           },
           {
             title: t('Task Logs'),
             url: '/usage-logs/task',
             activeUrls: ['/usage-logs/drawing'],
             configUrls: ['/usage-logs/drawing', '/usage-logs/task'],
-            icon: ListTodo,
+            icon: TaskLogsIcon,
           },
         ],
       },
@@ -115,17 +128,17 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
           {
             title: t('Wallet'),
             url: '/wallet',
-            icon: Wallet,
+            icon: WalletIcon,
           },
           {
             title: t('Profile'),
             url: '/profile',
-            icon: User,
+            icon: ProfileIcon,
           },
           {
             title: t('Security & Access'),
             url: '/security',
-            icon: ShieldCheck,
+            icon: SecurityIcon,
           },
         ],
       },
@@ -136,51 +149,51 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
           {
             title: t('Channels'),
             url: '/channels',
-            icon: Radio,
+            icon: ChannelsIcon,
           },
           {
             title: t('Models'),
             url: '/models/metadata',
-            icon: Box,
+            icon: ModelsIcon,
           },
           {
             title: t('Users'),
             url: '/users',
-            icon: Users,
+            icon: UsersIcon,
           },
           {
             title: t('Redemption Codes'),
             url: '/redemption-codes',
-            icon: Ticket,
+            icon: RedemptionIcon,
           },
           {
             title: t('Subscriptions'),
             url: '/subscriptions',
-            icon: CreditCard,
+            icon: SubscriptionsIcon,
           },
           {
             title: t('System Info'),
             url: '/system-info',
-            icon: ServerCog,
+            icon: SystemInfoIcon,
             requiredRole: ROLE.SUPER_ADMIN,
           },
           {
             title: t('Plugins'),
             url: '/task-plugins',
-            icon: PlugZap,
+            icon: PluginsIcon,
             requiredRole: ROLE.SUPER_ADMIN,
           },
           {
             title: t('Request processing'),
             url: '/request-processing',
-            icon: Workflow,
+            icon: RequestProcessingIcon,
             requiredRole: ROLE.SUPER_ADMIN,
           },
           {
             title: t('System Settings'),
             url: '/system-settings/site',
             activeUrls: ['/system-settings'],
-            icon: Settings,
+            icon: SystemSettingsIcon,
             requiredRole: ROLE.SUPER_ADMIN,
             // Model pricing lives in System Settings.
             badge: badges.modelPricing,

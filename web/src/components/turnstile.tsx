@@ -16,10 +16,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useEffect, useRef } from 'react'
+import { RefreshCw, ShieldCheck } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { api } from '@/lib/api'
 
 declare global {
   interface Window {
@@ -32,13 +36,117 @@ declare global {
 
 interface TurnstileProps {
   siteKey: string
+  mode?: 'turnstile' | 'builtin'
   onVerify: (token: string) => void
   onExpire?: () => void
   className?: string
 }
 
+function BuiltinCaptchaWidget({
+  onVerify,
+  onExpire,
+  className,
+}: Pick<TurnstileProps, 'onVerify' | 'onExpire' | 'className'>) {
+  const [challengeId, setChallengeId] = useState('')
+  const [svgMarkup, setSvgMarkup] = useState('')
+  const [answer, setAnswer] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  const loadChallenge = useCallback(async () => {
+    setLoading(true)
+    setAnswer('')
+    onExpire?.()
+    try {
+      const res = await api.get<{
+        success: boolean
+        data?: { id: string; svg: string }
+      }>('/api/captcha', { skipAuthRefresh: true, skipErrorHandler: true })
+      if (res.data?.success && res.data.data) {
+        setChallengeId(res.data.data.id)
+        setSvgMarkup(res.data.data.svg)
+      }
+    } catch {
+      /* ignore transient fetch failure; user can click refresh */
+    } finally {
+      setLoading(false)
+    }
+  }, [onExpire])
+
+  useEffect(() => {
+    void loadChallenge()
+  }, [loadChallenge])
+
+  const handleAnswerChange = (nextValue: string) => {
+    setAnswer(nextValue)
+    const trimmed = nextValue.trim()
+    if (challengeId && trimmed.length > 0) {
+      onVerify(`builtin:${challengeId}:${trimmed}`)
+    } else {
+      onExpire?.()
+    }
+  }
+
+  const svgSrc = svgMarkup
+    ? `data:image/svg+xml;utf8,${encodeURIComponent(svgMarkup)}`
+    : ''
+
+  return (
+    <div
+      className={
+        className ??
+        'border-border/70 bg-muted/30 flex flex-col gap-2 rounded-lg border p-2.5'
+      }
+    >
+      <div className='text-muted-foreground flex items-center gap-1.5 text-xs font-medium'>
+        <ShieldCheck className='text-primary size-3.5' />
+        <span>人机安全验证（请输入算式结果）</span>
+      </div>
+      <div className='flex items-center gap-2'>
+        <button
+          type='button'
+          onClick={() => void loadChallenge()}
+          title='点击刷新验证码'
+          className='border-border/60 relative h-10 w-[136px] shrink-0 overflow-hidden rounded-md border bg-[#0f172a] transition-opacity hover:opacity-90'
+        >
+          {svgSrc ? (
+            <img
+              src={svgSrc}
+              alt='人机算术验证码'
+              className='h-full w-full object-contain'
+            />
+          ) : (
+            <span className='text-xs text-zinc-400'>
+              {loading ? '加载中...' : '点击刷新'}
+            </span>
+          )}
+        </button>
+        <Input
+          value={answer}
+          onChange={(e) => handleAnswerChange(e.target.value)}
+          placeholder='输入答案'
+          inputMode='numeric'
+          autoComplete='off'
+          className='h-10 min-w-0 flex-1 font-mono text-sm'
+        />
+        <Button
+          type='button'
+          variant='outline'
+          size='icon'
+          onClick={() => void loadChallenge()}
+          disabled={loading}
+          aria-label='刷新验证码'
+          className='h-10 w-10 shrink-0'
+        >
+          <RefreshCw className={`size-4 ${loading ? 'animate-spin' : ''}`} />
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 export function Turnstile({
   siteKey,
+  mode = 'turnstile',
   onVerify,
   onExpire,
   className,
@@ -47,7 +155,7 @@ export function Turnstile({
   const ref = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
-    if (!siteKey) return
+    if (mode === 'builtin' || !siteKey) return
     let widgetId: string | undefined
     let script: HTMLScriptElement | null = null
     const render = () => {
@@ -84,7 +192,17 @@ export function Turnstile({
       script?.removeEventListener('load', render)
       if (widgetId) window.turnstile?.remove(widgetId)
     }
-  }, [siteKey, onVerify, onExpire])
+  }, [mode, siteKey, onVerify, onExpire])
+
+  if (mode === 'builtin') {
+    return (
+      <BuiltinCaptchaWidget
+        onVerify={onVerify}
+        onExpire={onExpire}
+        className={className}
+      />
+    )
+  }
 
   if (!siteKey) {
     return (

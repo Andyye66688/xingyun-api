@@ -54,6 +54,186 @@ func normalizeChannelTestEndpoint(channel *model.Channel, endpointType string) s
 	return normalized
 }
 
+func isVideoGenerationTestModel(modelName string) bool {
+	lower := strings.ToLower(strings.TrimSpace(modelName))
+	if lower == "" {
+		return false
+	}
+	videoPrefixes := []string{
+		"seedance",
+		"happywan",
+		"kling",
+		"jimeng",
+		"vidu",
+		"sora",
+		"veo-",
+		"runway",
+		"wan2",
+		"wan3",
+		"wanx",
+		"minimax-h3",
+		"hailuo",
+		"magi-",
+		"pixverse",
+		"muse-video",
+		"video-upscale",
+	}
+	for _, prefix := range videoPrefixes {
+		if strings.HasPrefix(lower, prefix) || strings.Contains(lower, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+func isImageGenerationTestModel(modelName string) bool {
+	lower := strings.ToLower(strings.TrimSpace(modelName))
+	if lower == "" {
+		return false
+	}
+	imagePatterns := []string{
+		"gpt-image",
+		"seedream",
+		"nano-banana",
+		"gemini-3-pro-image",
+		"gemini-3.1-flash-image",
+		"mj-",
+		"midjourney",
+		"dall-e",
+		"flux",
+		"imagen",
+	}
+	for _, pat := range imagePatterns {
+		if strings.HasPrefix(lower, pat) || strings.Contains(lower, pat) {
+			return true
+		}
+	}
+	return false
+}
+
+func testVideoModelViaModelsEndpoint(c *gin.Context, channel *model.Channel, info *relaycommon.RelayInfo, _ time.Time) testResult {
+	baseURL := strings.TrimSpace(info.ChannelBaseUrl)
+	if baseURL == "" && channel != nil && channel.Type >= 0 && channel.Type < len(constant.ChannelBaseURLs) {
+		baseURL = strings.TrimSpace(constant.ChannelBaseURLs[channel.Type])
+	}
+	baseURL = strings.TrimRight(baseURL, "/")
+	baseURL = strings.TrimSuffix(baseURL, "/v1")
+	if baseURL == "" {
+		err := errors.New("channel base url is empty")
+		return testResult{
+			context:     c,
+			localErr:    err,
+			newAPIError: types.NewOpenAIError(err, types.ErrorCodeDoRequestFailed, http.StatusInternalServerError),
+		}
+	}
+
+	req, err := http.NewRequestWithContext(c.Request.Context(), http.MethodGet, baseURL+"/v1/models", nil)
+	if err != nil {
+		return testResult{
+			context:     c,
+			localErr:    err,
+			newAPIError: types.NewOpenAIError(err, types.ErrorCodeDoRequestFailed, http.StatusInternalServerError),
+		}
+	}
+	if apiKey := strings.TrimSpace(info.ApiKey); apiKey != "" {
+		req.Header.Set("Authorization", "Bearer "+apiKey)
+	}
+	req.Header.Set("Accept", "application/json")
+	for k, v := range relaycommon.GetEffectiveHeaderOverride(info) {
+		if strVal, ok := v.(string); ok {
+			req.Header.Set(k, strVal)
+		}
+	}
+
+	var setting dto.ChannelSettings
+	if channel != nil {
+		setting = channel.GetSetting()
+	}
+	client, err := service.GetHttpClientWithProxySettings(setting.Proxy, setting)
+	if err != nil {
+		return testResult{
+			context:     c,
+			localErr:    err,
+			newAPIError: types.NewOpenAIError(err, types.ErrorCodeDoRequestFailed, http.StatusInternalServerError),
+		}
+	}
+	httpResp, err := client.Do(req)
+	if err != nil {
+		return testResult{
+			context:     c,
+			localErr:    err,
+			newAPIError: types.NewOpenAIError(err, types.ErrorCodeDoRequestFailed, http.StatusInternalServerError),
+		}
+	}
+	defer httpResp.Body.Close()
+
+	if httpResp.StatusCode != http.StatusOK {
+		relayErr := service.RelayErrorHandler(c.Request.Context(), httpResp, true)
+		common.SysError(common.LogText(
+			"channel video probe bad response: channel_id=%d name=%s type=%d model=%s status=%d err=%v",
+			channel.Id,
+			channel.Name,
+			channel.Type,
+			info.UpstreamModelName,
+			httpResp.StatusCode,
+			relayErr,
+		))
+		return testResult{
+			context:     c,
+			localErr:    relayErr,
+			newAPIError: types.NewOpenAIError(relayErr, types.ErrorCodeBadResponse, http.StatusInternalServerError),
+		}
+	}
+
+	respBody, err := io.ReadAll(io.LimitReader(httpResp.Body, 4<<20))
+	if err != nil {
+		return testResult{
+			context:     c,
+			localErr:    err,
+			newAPIError: types.NewOpenAIError(err, types.ErrorCodeReadResponseBodyFailed, http.StatusInternalServerError),
+		}
+	}
+	if bodyErr := detectErrorFromTestResponseBody(respBody); bodyErr != nil {
+		return testResult{
+			context:     c,
+			localErr:    bodyErr,
+			newAPIError: types.NewOpenAIError(bodyErr, types.ErrorCodeBadResponseBody, http.StatusInternalServerError),
+		}
+	}
+
+	var modelsPayload struct {
+		Data []struct {
+			ID string `json:"id"`
+		} `json:"data"`
+	}
+	if jsonErr := json.Unmarshal(respBody, &modelsPayload); jsonErr == nil && len(modelsPayload.Data) > 0 {
+		target := strings.TrimSpace(info.UpstreamModelName)
+		if target == "" {
+			target = strings.TrimSpace(info.OriginModelName)
+		}
+		matched := false
+		for _, item := range modelsPayload.Data {
+			if strings.EqualFold(strings.TrimSpace(item.ID), target) {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			missingErr := fmt.Errorf("upstream /v1/models does not expose model %s", target)
+			return testResult{
+				context:     c,
+				localErr:    missingErr,
+				newAPIError: types.NewOpenAIError(missingErr, types.ErrorCodeBadResponse, http.StatusInternalServerError),
+			}
+		}
+	}
+
+	common.SysLog(common.LogText("testing channel #%d video model %s via /v1/models probe succeeded", channel.Id, info.UpstreamModelName))
+	return testResult{
+		context: c,
+	}
+}
+
 // providerTestEndpoints are the endpoints a task plugin channel test tries when
 // its plugin's relay routes do not serve the default one, in this order.
 var providerTestEndpoints = []constant.EndpointType{
@@ -127,6 +307,9 @@ func testChannel(ctx context.Context, channel *model.Channel, testUserID int, te
 	}
 	w := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(w)
+	if channel.Type == constant.ChannelTypeManualImage {
+		return testResult{context: c}
+	}
 
 	testModel = strings.TrimSpace(testModel)
 	if testModel == "" {
@@ -168,8 +351,8 @@ func testChannel(ctx context.Context, channel *model.Channel, testUserID int, te
 			requestPath = "/v1/embeddings" // 修改请求路径
 		}
 
-		// VolcEngine 图像生成模型
-		if channel.Type == constant.ChannelTypeVolcEngine && strings.Contains(testModel, "seedream") {
+		// 图像生成模型（未命中 /v1/models 探针或按图像端点测试时，路由至 /v1/images/generations）
+		if isImageGenerationTestModel(testModel) || (channel.Type == constant.ChannelTypeVolcEngine && strings.Contains(testModel, "seedream")) {
 			requestPath = "/v1/images/generations"
 		}
 
@@ -338,6 +521,14 @@ func testChannel(ctx context.Context, channel *model.Channel, testUserID int, te
 	//logInfo := info
 	//logInfo.ApiKey = ""
 	common.SysLog(common.LogText("testing channel %d with model %s , info %+v ", channel.Id, testModel, info.ToString()))
+
+	// Video & image generation models often reject /v1/chat/completions on upstream gateways,
+	// while submitting a real render job would incur per-asset charges on routine channel health tests.
+	// Probe upstream /v1/models connectivity & model availability instead when endpointType is auto ("").
+	if endpointType == string(constant.EndpointTypeOpenAIVideo) ||
+		(endpointType == "" && (isVideoGenerationTestModel(testModel) || isVideoGenerationTestModel(info.OriginModelName) || isImageGenerationTestModel(testModel) || isImageGenerationTestModel(info.OriginModelName))) {
+		return testVideoModelViaModelsEndpoint(c, channel, info, tik)
+	}
 
 	priceData, err := helper.ModelPriceHelper(c, info, 0, request.GetTokenCountMeta())
 	if err != nil {

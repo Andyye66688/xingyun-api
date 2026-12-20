@@ -16,72 +16,94 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Settings, Zap, BarChart3 } from 'lucide-react'
+import {
+  CpuChargeIcon,
+  FlashIcon,
+  Key01Icon,
+} from '@hugeicons/core-free-icons'
+import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react'
 import { useTranslation } from 'react-i18next'
 
 import { AnimateInView } from '@/components/animate-in-view'
 
+interface Step {
+  num: string
+  tag: string
+  title: string
+  desc: string
+  icon: IconSvgElement
+}
+
 export function HowItWorks() {
   const { t } = useTranslation()
 
-  const steps = [
+  const steps: Step[] = [
     {
-      num: '1',
-      title: t('Configure'),
-      desc: t(
-        'Add your API keys, set up channels and configure access permissions'
-      ),
-      icon: <Settings className='size-6' strokeWidth={1.5} />,
+      num: '01',
+      tag: 'STEP 01',
+      title: t('Configure Channels'),
+      desc: t('Add your API keys from various AI providers'),
+      icon: Key01Icon,
     },
     {
-      num: '2',
-      title: t('Connect'),
-      desc: t(
-        'Connect through OpenAI, Claude, Gemini, and other compatible API routes'
-      ),
-      icon: <Zap className='size-6' strokeWidth={1.5} />,
+      num: '02',
+      tag: 'STEP 02',
+      title: t('Unified Endpoint'),
+      desc: t('Use one standard API format to access all models'),
+      icon: CpuChargeIcon,
     },
     {
-      num: '3',
-      title: t('Monitor'),
-      desc: t('Track usage, costs and performance with real-time analytics'),
-      icon: <BarChart3 className='size-6' strokeWidth={1.5} />,
+      num: '03',
+      tag: 'STEP 03',
+      title: t('Studio & Scale'),
+      desc: t('Track usage, create in Image/Video Studio, and scale confidently'),
+      icon: FlashIcon,
     },
   ]
 
   return (
-    <section className='border-border/40 relative z-10 border-t px-6 py-24 md:py-32'>
-      <div className='mx-auto max-w-6xl'>
-        <AnimateInView className='mb-16 text-center md:mb-20'>
-          <p className='text-muted-foreground mb-3 text-xs font-medium tracking-widest uppercase'>
-            {t('How It Works')}
-          </p>
-          <h2 className='text-2xl font-bold tracking-tight md:text-3xl'>
+    <section className='relative z-10 px-4 py-12 md:px-8'>
+      <div className='mx-auto max-w-[1440px]'>
+        <AnimateInView className='mb-8'>
+          <div className='hh-sec-eyebrow'>HOW IT WORKS</div>
+          <h2 className='mt-2 text-2xl font-extrabold tracking-tight md:text-3xl'>
             {t('Three steps to get started')}
           </h2>
         </AnimateInView>
 
-        <div className='grid gap-8 md:grid-cols-3 md:gap-12'>
-          {steps.map((step, i) => (
-            <AnimateInView
+        <div className='grid grid-cols-1 gap-4 md:grid-cols-3'>
+          {steps.map((step, idx) => (
+            <div
               key={step.num}
-              delay={i * 150}
-              animation='fade-up'
-              className='relative flex flex-col items-center text-center'
+              className='border-border/75 bg-card/80 hover:border-primary/40 relative flex flex-col justify-between rounded-2xl border p-6 shadow-xs transition duration-200 hover:-translate-y-0.5'
             >
-              <div className='relative mb-6'>
-                <div className='text-muted-foreground border-border/50 bg-muted/30 flex size-16 items-center justify-center rounded-2xl border transition-colors'>
-                  {step.icon}
+              <div>
+                <div className='mb-5 flex items-center justify-between'>
+                  <div className='bg-primary/10 text-primary flex size-11 items-center justify-center rounded-xl border border-indigo-500/20'>
+                    <HugeiconsIcon
+                      icon={step.icon}
+                      strokeWidth={1.8}
+                      className='size-5'
+                    />
+                  </div>
+                  <span className='text-muted-foreground font-mono text-xs font-bold tracking-[0.18em]'>
+                    {step.num}
+                  </span>
                 </div>
-                <div className='bg-foreground text-background absolute -top-2 -right-2 flex size-6 items-center justify-center rounded-full text-xs font-bold'>
-                  {step.num}
-                </div>
+                <h3 className='text-lg font-bold tracking-tight'>
+                  {step.title}
+                </h3>
+                <p className='text-muted-foreground mt-2 text-sm leading-relaxed'>
+                  {step.desc}
+                </p>
               </div>
-              <h3 className='mb-2 text-base font-semibold'>{step.title}</h3>
-              <p className='text-muted-foreground max-w-[240px] text-sm leading-relaxed'>
-                {step.desc}
-              </p>
-            </AnimateInView>
+              {idx < steps.length - 1 && (
+                <div
+                  aria-hidden
+                  className='bg-border/60 pointer-events-none absolute top-11 -right-4 hidden h-px w-4 md:block'
+                />
+              )}
+            </div>
           ))}
         </div>
       </div>

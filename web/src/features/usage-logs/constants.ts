@@ -197,6 +197,10 @@ export const TASK_ACTIONS = {
   FIRST_TAIL_GENERATE: 'firstTailGenerate', // 首尾生视频
   REFERENCE_GENERATE: 'referenceGenerate', // 参照生视频
   REMIX_GENERATE: 'remixGenerate', // 视频 Remix
+
+  // Image generation
+  TEXT_TO_IMAGE: 'text_to_image',
+  IMAGE_TO_IMAGE: 'image_to_image',
 } as const
 
 /**
@@ -222,6 +226,7 @@ export const TASK_PLATFORMS = {
   RUNWAY: 'runway',
   LUMA: 'luma',
   VIGGLE: 'viggle',
+  MANUAL_IMAGE: 'manual_image',
 } as const
 
 // ============================================================================
@@ -313,6 +318,14 @@ export const TASK_ACTION_MAPPINGS: Record<string, StatusMapping> = {
     label: 'Video Remix',
     variant: 'blue',
   },
+  [TASK_ACTIONS.TEXT_TO_IMAGE]: {
+    label: '文生图',
+    variant: 'cyan',
+  },
+  [TASK_ACTIONS.IMAGE_TO_IMAGE]: {
+    label: '图生图',
+    variant: 'violet',
+  },
 }
 
 /**
@@ -338,6 +351,7 @@ export const TASK_PLATFORM_MAPPINGS: Record<string, StatusMapping> = {
   [TASK_PLATFORMS.RUNWAY]: { label: 'runway', variant: 'violet' },
   [TASK_PLATFORMS.LUMA]: { label: 'luma', variant: 'orange' },
   [TASK_PLATFORMS.VIGGLE]: { label: 'viggle', variant: 'pink' },
+  [TASK_PLATFORMS.MANUAL_IMAGE]: { label: '人工交付', variant: 'amber' },
 }
 
 // ============================================================================

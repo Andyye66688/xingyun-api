@@ -140,3 +140,35 @@ func TestTaskDurationBounds(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateBasicTaskRequestPreservesMultiImagesAndVideoFields(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	newCtx := func(body string) (*gin.Context, *RelayInfo) {
+		request := httptest.NewRequest(http.MethodPost, "/v1/video/generations", strings.NewReader(body))
+		request.Header.Set("Content-Type", "application/json")
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = request
+		return c, &RelayInfo{TaskRelayInfo: &TaskRelayInfo{}}
+	}
+
+	t.Run("omni reference_images merges all unique URLs and keeps aspect_ratio/resolution", func(t *testing.T) {
+		c, info := newCtx(`{"model":"seedance-2.5-per-call","prompt":"@图1 @图2 fight","mode":"omni","seconds":30,"aspect_ratio":"9:16","resolution":"1080p","image":"https://cdn.example/1.jpg","image_url":"https://cdn.example/1.jpg","reference_images":["https://cdn.example/1.jpg","https://cdn.example/2.jpg","https://cdn.example/3.jpg"]}`)
+		require.Nil(t, ValidateBasicTaskRequest(c, info, constant.TaskActionImageToVideo))
+		req, err := GetTaskRequest(c)
+		require.NoError(t, err)
+		require.Equal(t, []string{"https://cdn.example/1.jpg", "https://cdn.example/2.jpg", "https://cdn.example/3.jpg"}, req.Images)
+		require.Equal(t, "30", req.Seconds)
+		require.Equal(t, "9:16", req.AspectRatio)
+		require.Equal(t, "1080p", req.Resolution)
+	})
+
+	t.Run("first_last tail_image survives normalization", func(t *testing.T) {
+		c, info := newCtx(`{"model":"seedance-2.5","prompt":"morph","mode":"first_last","seconds":"10","image":"https://cdn.example/first.jpg","tail_image":"https://cdn.example/last.jpg","last_frame_image":"https://cdn.example/last.jpg"}`)
+		require.Nil(t, ValidateBasicTaskRequest(c, info, constant.TaskActionImageToVideo))
+		req, err := GetTaskRequest(c)
+		require.NoError(t, err)
+		require.Equal(t, []string{"https://cdn.example/first.jpg", "https://cdn.example/last.jpg"}, req.Images)
+		require.Equal(t, "https://cdn.example/last.jpg", req.TailImage)
+	})
+}

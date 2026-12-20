@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Loader2 } from 'lucide-react'
+import { Loader2, Lock, Mail, User, UserPlus } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -67,7 +67,7 @@ export function SignUpForm({
   const { t } = useTranslation()
   const [isLoading, setIsLoading] = useState(false)
   const [verificationCode, setVerificationCode] = useState('')
-  const [agreedToLegal, setAgreedToLegal] = useState(false)
+  const [userAgreedToLegal, setAgreedToLegal] = useState(false)
   const [wechatCode, setWeChatCode] = useState('')
   const [isWeChatDialogOpen, setIsWeChatDialogOpen] = useState(false)
   const [isWeChatSubmitting, setIsWeChatSubmitting] = useState(false)
@@ -104,7 +104,7 @@ export function SignUpForm({
     name: 'confirmPassword',
   })
 
-  const emailValue = form.watch('email')
+  const emailValue = useWatch({ control: form.control, name: 'email' })
   const registrationEnabled =
     status?.register_enabled ?? status?.data?.register_enabled ?? true
   const passwordRegisterEnabled =
@@ -136,13 +136,7 @@ export function SignUpForm({
     )
   }, [status])
 
-  useEffect(() => {
-    if (requiresLegalConsent) {
-      setAgreedToLegal(false)
-    } else {
-      setAgreedToLegal(true)
-    }
-  }, [requiresLegalConsent])
+  const agreedToLegal = !requiresLegalConsent || userAgreedToLegal
 
   useEffect(() => {
     const aff = new URLSearchParams(window.location.search).get('aff')?.trim()
@@ -279,9 +273,16 @@ export function SignUpForm({
           render={({ field }) => (
             <FormItem>
               <FormLabel>{t('Username')}</FormLabel>
-              <FormControl>
-                <Input placeholder={t('Enter your username')} {...field} />
-              </FormControl>
+              <div className='relative'>
+                <User className='text-muted-foreground pointer-events-none absolute start-3 top-1/2 z-10 size-4 -translate-y-1/2' />
+                <FormControl>
+                  <Input
+                    placeholder={t('Enter your username')}
+                    className='ps-9'
+                    {...field}
+                  />
+                </FormControl>
+              </div>
               <FormMessage />
             </FormItem>
           )}
@@ -298,6 +299,7 @@ export function SignUpForm({
                 <PasswordInput
                   placeholder={t('Enter password (8–128 characters)')}
                   autoComplete='new-password'
+                  startIcon={<Lock className='size-4' />}
                   {...field}
                 />
               </FormControl>
@@ -321,6 +323,7 @@ export function SignUpForm({
                 <PasswordInput
                   placeholder={t('Confirm password')}
                   autoComplete='new-password'
+                  startIcon={<Lock className='size-4' />}
                   {...field}
                 />
               </FormControl>
@@ -347,13 +350,17 @@ export function SignUpForm({
                   <FormLabel>
                     {t('Email (required for verification)')}
                   </FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder={t('name@example.com')}
-                      type='email'
-                      {...field}
-                    />
-                  </FormControl>
+                  <div className='relative'>
+                    <Mail className='text-muted-foreground pointer-events-none absolute start-3 top-1/2 z-10 size-4 -translate-y-1/2' />
+                    <FormControl>
+                      <Input
+                        placeholder={t('name@example.com')}
+                        type='email'
+                        className='ps-9'
+                        {...field}
+                      />
+                    </FormControl>
+                  </div>
                   <FormMessage />
                 </FormItem>
               )}
@@ -364,6 +371,7 @@ export function SignUpForm({
               <div className='flex-1'>
                 <Input
                   placeholder={t('Verification code')}
+                  className='bg-muted/35 h-11 rounded-xl px-3.5 text-sm'
                   value={verificationCode}
                   onChange={(e) => setVerificationCode(e.target.value)}
                 />
@@ -371,6 +379,7 @@ export function SignUpForm({
               <Button
                 variant='outline'
                 type='button'
+                className='h-11 rounded-xl px-4'
                 disabled={
                   isLoading ||
                   isSendingCode ||
@@ -388,7 +397,7 @@ export function SignUpForm({
 
         {/* Turnstile */}
         {isTurnstileEnabled && (
-          <div className='mt-2'>
+          <div className='mt-1'>
             <Turnstile key={turnstileWidgetKey} {...turnstileProps} />
           </div>
         )}
@@ -410,7 +419,7 @@ export function SignUpForm({
     <Form {...form}>
       <form
         onSubmit={form.handleSubmit(onSubmit)}
-        className={cn('grid gap-4', className)}
+        className={cn('grid gap-3', className)}
         {...props}
       >
         {passwordFields}
@@ -418,14 +427,14 @@ export function SignUpForm({
           status={status}
           checked={agreedToLegal}
           onCheckedChange={setAgreedToLegal}
-          className='mt-1'
+          className='mt-0.5'
         />
 
         {/* Submit Button */}
         {passwordRegisterEnabled && (
           <Button
             type='submit'
-            className='mt-2 w-full justify-center gap-2'
+            className='mt-1 h-10 w-full justify-center gap-2 rounded-lg text-sm font-semibold'
             disabled={
               isLoading ||
               isSendingCode ||
@@ -433,7 +442,11 @@ export function SignUpForm({
               !turnstileReady
             }
           >
-            {isLoading ? <Loader2 className='h-4 w-4 animate-spin' /> : null}
+            {isLoading ? (
+              <Loader2 className='h-4 w-4 animate-spin' />
+            ) : (
+              <UserPlus className='h-4 w-4' />
+            )}
             {t('Create account')}
           </Button>
         )}

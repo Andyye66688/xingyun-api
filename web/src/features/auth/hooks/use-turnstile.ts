@@ -23,7 +23,7 @@ import { toast } from 'sonner'
 import { useStatus } from '@/hooks/use-status'
 
 /**
- * Hook for managing Turnstile verification
+ * Hook for managing human verification (Cloudflare Turnstile or built-in SVG math captcha)
  */
 export function useTurnstile() {
   const { status } = useStatus()
@@ -31,25 +31,39 @@ export function useTurnstile() {
   const [turnstileWidgetKey, setTurnstileWidgetKey] = useState(0)
   const clearToken = useCallback(() => setTurnstileToken(''), [])
 
-  const isTurnstileEnabled =
+  const isCloudflareTurnstile = Boolean(
     status?.turnstile_check ?? status?.data?.turnstile_check ?? false
+  )
+  const isBuiltinCaptcha = Boolean(
+    status?.builtin_captcha ?? status?.data?.builtin_captcha ?? false
+  )
+  const isTurnstileEnabled = isCloudflareTurnstile || isBuiltinCaptcha
+  const mode: 'turnstile' | 'builtin' = isCloudflareTurnstile
+    ? 'turnstile'
+    : 'builtin'
   const siteKey =
     status?.turnstile_site_key ?? status?.data?.turnstile_site_key ?? ''
-  const turnstileReady =
-    !isTurnstileEnabled || Boolean(siteKey && turnstileToken)
+  const turnstileReady = !isTurnstileEnabled
+    ? true
+    : isCloudflareTurnstile
+      ? Boolean(siteKey && turnstileToken)
+      : Boolean(turnstileToken)
 
-  // Siteverify can consume the token even when the operation that follows fails.
+  // Verification challenges are single-use even when the operation that follows fails.
   const consumeTurnstileToken = (): string | null => {
     if (!isTurnstileEnabled) return ''
     if (!turnstileReady) {
       toast.info(
-        i18next.t('Please wait a moment, human check is initializing...')
+        isCloudflareTurnstile
+          ? i18next.t('Please wait a moment, human check is initializing...')
+          : '请先完成人机验证码计算'
       )
       return null
     }
+    const token = turnstileToken
     clearToken()
     setTurnstileWidgetKey((current) => current + 1)
-    return turnstileToken
+    return token
   }
 
   return {
@@ -58,6 +72,7 @@ export function useTurnstile() {
     turnstileWidgetKey,
     turnstileProps: {
       siteKey,
+      mode,
       onVerify: setTurnstileToken,
       onExpire: clearToken,
     },

@@ -16,8 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { AlertTriangle } from 'lucide-react'
 import { useState } from 'react'
-import { useTranslation } from 'react-i18next'
 
 import {
   PromptInput,
@@ -26,7 +26,7 @@ import {
   type PromptInputMessage,
 } from '@/components/ai-elements/prompt-input'
 
-import { getSubmittableInputText } from '../../lib'
+import { getSubmittableInputText, isNonChatMediaModel } from '../../lib'
 import type {
   ModelOption,
   GroupOption,
@@ -81,7 +81,6 @@ export function PlaygroundInput({
   onParameterEnabledChange,
   parameterEnabled,
 }: PlaygroundInputProps) {
-  const { t } = useTranslation()
   const [text, setText] = useState('')
 
   const handleSubmit = (message: PromptInputMessage) => {
@@ -92,11 +91,22 @@ export function PlaygroundInput({
     setText('')
   }
 
+  const nonChatNotice = Boolean(modelValue && isNonChatMediaModel(modelValue))
+
   return (
-    <div className='grid shrink-0 gap-4 px-1 md:pb-4'>
+    <div className='grid shrink-0 gap-3 px-2 pb-3 md:pb-5'>
+      {nonChatNotice && (
+        <div className='flex items-center gap-2 rounded-2xl border border-amber-500/25 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-700 dark:text-amber-300'>
+          <AlertTriangle className='size-3.5 shrink-0' />
+          <span>
+            当前选中的 <strong>{modelValue}</strong>{' '}
+            是视频/生图模型，若需体验 Agent 对话请在渠道中添加对话模型（如 GPT / Claude / DeepSeek）。
+          </span>
+        </div>
+      )}
       <PromptInput
         className='relative'
-        groupClassName='bg-background/95 dark:bg-background/80 border-border/70 shadow-[0_18px_60px_-32px_rgba(0,0,0,0.65)] ring-1 ring-foreground/5 rounded-xl overflow-hidden transition-all duration-200 focus-within:border-primary/45 focus-within:ring-primary/15 focus-within:shadow-[0_22px_70px_-34px_rgba(0,0,0,0.75)]'
+        groupClassName='ag-composer rounded-3xl overflow-hidden'
         onSubmit={handleSubmit}
       >
         <PromptInputTextarea
@@ -104,14 +114,14 @@ export function PlaygroundInput({
           autoCorrect='off'
           autoCapitalize='off'
           spellCheck={false}
-          className='min-h-20 px-5 pt-4 pb-3 leading-7 md:min-h-24 md:text-base'
+          className='min-h-20 px-5 pt-4 pb-3 leading-7 md:min-h-24 md:text-[15px]'
           disabled={disabled}
           onChange={(event) => setText(event.target.value)}
-          placeholder={t('Ask anything')}
+          placeholder='由一个想法或问题开始…（Enter 发送，Shift + Enter 换行）'
           value={text}
         />
 
-        <PromptInputFooter className='border-border/60 bg-muted/20 dark:bg-muted/10 border-t px-3 py-2.5 backdrop-blur'>
+        <PromptInputFooter className='ag-composer-foot'>
           <PlaygroundInputControls
             disabled={disabled}
             groups={groups}
@@ -120,6 +130,10 @@ export function PlaygroundInput({
             isModelLoading={isModelLoading}
             models={models}
             modelValue={modelValue}
+            reasoningEffort={config.reasoningEffort}
+            onReasoningEffortChange={(effort) =>
+              onConfigChange('reasoningEffort', effort)
+            }
             onGroupChange={onGroupChange}
             onModelChange={onModelChange}
             onStop={onStop}

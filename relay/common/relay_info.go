@@ -1060,16 +1060,32 @@ type TaskRelayInfo struct {
 }
 
 type TaskSubmitReq struct {
-	Prompt         string         `json:"prompt"`
-	Model          string         `json:"model,omitempty"`
-	Mode           string         `json:"mode,omitempty"`
-	Image          string         `json:"image,omitempty"`
-	Images         []string       `json:"images,omitempty"`
-	Size           string         `json:"size,omitempty"`
-	Duration       int            `json:"duration,omitempty"`
-	Seconds        string         `json:"seconds,omitempty"`
-	InputReference string         `json:"input_reference,omitempty"`
-	Metadata       map[string]any `json:"metadata,omitempty"`
+	Prompt                string         `json:"prompt"`
+	Model                 string         `json:"model,omitempty"`
+	Mode                  string         `json:"mode,omitempty"`
+	Image                 string         `json:"image,omitempty"`
+	ImageURL              string         `json:"image_url,omitempty"`
+	Images                []string       `json:"images,omitempty"`
+	ImageURLs             []string       `json:"image_urls,omitempty"`
+	ReferenceImages       []string       `json:"reference_images,omitempty"`
+	TailImage             string         `json:"tail_image,omitempty"`
+	LastFrameImage        string         `json:"last_frame_image,omitempty"`
+	FirstFrame            string         `json:"first_frame,omitempty"`
+	LastFrame             string         `json:"last_frame,omitempty"`
+	Videos                []string       `json:"videos,omitempty"`
+	VideoURLs             []string       `json:"video_urls,omitempty"`
+	Audios                []string       `json:"audios,omitempty"`
+	Size                  string         `json:"size,omitempty"`
+	AspectRatio           string         `json:"aspect_ratio,omitempty"`
+	Ratio                 string         `json:"ratio,omitempty"`
+	Resolution            string         `json:"resolution,omitempty"`
+	Duration              int            `json:"duration,omitempty"`
+	Seconds               string         `json:"seconds,omitempty"`
+	RefSeconds            float64        `json:"ref_seconds,omitempty"`
+	ReferenceSeconds      float64        `json:"reference_seconds,omitempty"`
+	InputReference        string         `json:"input_reference,omitempty"`
+	OmniReferenceTaskType string         `json:"omni_reference_task_type,omitempty"`
+	Metadata              map[string]any `json:"metadata,omitempty"`
 }
 
 func (t *TaskSubmitReq) GetPrompt() string {
@@ -1077,7 +1093,11 @@ func (t *TaskSubmitReq) GetPrompt() string {
 }
 
 func (t *TaskSubmitReq) HasImage() bool {
-	return len(t.Images) > 0
+	return len(t.Images) > 0 || len(t.ReferenceImages) > 0 || len(t.ImageURLs) > 0 ||
+		strings.TrimSpace(t.Image) != "" || strings.TrimSpace(t.ImageURL) != "" ||
+		strings.TrimSpace(t.InputReference) != "" || strings.TrimSpace(t.FirstFrame) != "" ||
+		strings.TrimSpace(t.TailImage) != "" || strings.TrimSpace(t.LastFrameImage) != "" ||
+		strings.TrimSpace(t.LastFrame) != ""
 }
 
 func (t *TaskSubmitReq) UnmarshalJSON(data []byte) error {
@@ -1085,6 +1105,7 @@ func (t *TaskSubmitReq) UnmarshalJSON(data []byte) error {
 	aux := &struct {
 		Metadata json.RawMessage `json:"metadata,omitempty"`
 		Duration json.RawMessage `json:"duration,omitempty"`
+		Seconds  json.RawMessage `json:"seconds,omitempty"`
 		*Alias
 	}{
 		Alias: (*Alias)(t),
@@ -1092,6 +1113,18 @@ func (t *TaskSubmitReq) UnmarshalJSON(data []byte) error {
 
 	if err := common.Unmarshal(data, &aux); err != nil {
 		return err
+	}
+
+	if len(aux.Seconds) > 0 {
+		var secStr string
+		if err := common.Unmarshal(aux.Seconds, &secStr); err == nil {
+			t.Seconds = secStr
+		} else {
+			var secNum float64
+			if err := common.Unmarshal(aux.Seconds, &secNum); err == nil {
+				t.Seconds = strconv.FormatFloat(secNum, 'f', -1, 64)
+			}
+		}
 	}
 
 	if len(aux.Duration) > 0 {

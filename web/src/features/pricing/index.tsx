@@ -31,6 +31,7 @@ import {
   PricingToolbar,
   ModelCardGrid,
   ModelDetailsDrawer,
+  RecommendedModelsSection,
 } from './components'
 import { EXCLUDED_GROUPS, VIEW_MODES } from './constants'
 import { useFilters } from './hooks/use-filters'
@@ -178,16 +179,14 @@ export function Pricing() {
           }}
         />
         <PageTransition className='relative mx-auto w-full max-w-[1800px] px-3 pt-16 pb-8 sm:px-6 sm:pt-20 sm:pb-10 xl:px-8'>
-          <header className='mx-auto mb-5 max-w-3xl pt-5 text-center sm:mb-10 sm:pt-10'>
-            <h1 className='text-[clamp(2rem,5.5vw,3.5rem)] leading-[1.15] font-bold tracking-tight'>
+          <header className='relative mb-6 overflow-hidden rounded-2xl border border-sky-200/70 bg-gradient-to-r from-amber-50/75 via-sky-50/85 to-emerald-50/75 px-5 py-7 text-center shadow-xs sm:mb-8 sm:px-8 sm:py-9 dark:border-sky-500/20 dark:from-sky-950/35 dark:via-indigo-950/30 dark:to-emerald-950/25'>
+            <div className='inline-flex items-center gap-2 rounded-full border border-sky-200/80 bg-white/75 px-3 py-1 text-xs font-medium text-sky-700 backdrop-blur-sm dark:border-sky-400/25 dark:bg-slate-900/60 dark:text-sky-300'>
+              <span>{models?.length || 0} 个已启用模型</span>
+            </div>
+            <h1 className='mt-3 text-[clamp(1.75rem,4.5vw,2.75rem)] leading-[1.15] font-bold tracking-tight'>
               {t('Model Square')}
             </h1>
-            <p className='text-muted-foreground/80 mt-3 text-sm sm:mt-4 sm:text-base'>
-              {t('This site currently has {{count}} models enabled', {
-                count: models?.length || 0,
-              })}
-            </p>
-            <p className='text-muted-foreground/60 mx-auto mt-2 max-w-2xl text-xs leading-relaxed sm:text-sm'>
+            <p className='text-muted-foreground/85 mx-auto mt-2 max-w-2xl text-xs leading-relaxed sm:text-sm'>
               {t(
                 'Discover curated AI models, compare pricing and capabilities, and choose the right model for every scenario.'
               )}
@@ -199,9 +198,22 @@ export function Pricing() {
               placeholder={t(
                 'Search model name, provider, endpoint, or tag...'
               )}
-              className='mx-auto mt-4 max-w-2xl sm:mt-6'
+              className='mx-auto mt-4 max-w-2xl sm:mt-5 [&_input]:rounded-xl [&_input]:bg-white/90 [&_input]:shadow-xs dark:[&_input]:bg-slate-900/85'
             />
           </header>
+
+          {!searchInput.trim() && (
+            <RecommendedModelsSection
+              models={models || []}
+              modelOrder={modelOrder}
+              priceRate={priceRate}
+              usdExchangeRate={usdExchangeRate}
+              tokenUnit={tokenUnit}
+              showRechargePrice={showRechargePrice}
+              selectedGroup={groupFilter}
+              onModelClick={handleModelClick}
+            />
+          )}
 
           <div className='grid gap-4 xl:grid-cols-[280px_minmax(0,1fr)]'>
             <PricingSidebar

@@ -193,6 +193,7 @@ export type AuthSettings = {
   WeChatServerToken: string
   WeChatAccountQRCodeImageURL: string
   TurnstileCheckEnabled: boolean
+  BuiltinCaptchaEnabled?: boolean
   TurnstileSiteKey: string
   TurnstileSecretKey: string
   'passkey.enabled': boolean
@@ -415,6 +416,9 @@ export type SecuritySettings = {
   'fetch_setting.allowed_ports': number[]
   'fetch_setting.apply_ip_filter_for_domain': boolean
   'token_setting.max_user_tokens': number
+  'content_safety.enabled': boolean
+  'content_safety.use_builtin_rules': boolean
+  'content_safety.blocked_keywords': string
 }
 
 export type UpstreamChannel = {

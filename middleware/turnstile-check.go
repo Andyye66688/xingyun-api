@@ -21,20 +21,34 @@ var turnstileClient = &http.Client{
 func TurnstileCheck() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		common.OptionMapRWMutex.RLock()
-		enabled, secret := common.TurnstileCheckEnabled, common.TurnstileSecretKey
+		turnstileEnabled, secret, builtinEnabled := common.TurnstileCheckEnabled, common.TurnstileSecretKey, common.BuiltinCaptchaEnabled
 		common.OptionMapRWMutex.RUnlock()
-		if !enabled {
+		if !turnstileEnabled && !builtinEnabled {
 			c.Next()
 			return
 		}
 		token := strings.TrimSpace(c.Query("turnstile"))
+		if turnstileEnabled {
+			if token == "" {
+				common.ApiErrorT(c, "Turnstile token is empty")
+				c.Abort()
+				return
+			}
+			if !verifyTurnstile(c, secret, token) {
+				common.ApiErrorT(c, "Turnstile verification failed, please refresh and try again!")
+				c.Abort()
+				return
+			}
+			c.Next()
+			return
+		}
 		if token == "" {
-			common.ApiErrorT(c, "Turnstile token is empty")
+			common.ApiErrorT(c, "请先填写人机验证码")
 			c.Abort()
 			return
 		}
-		if !verifyTurnstile(c, secret, token) {
-			common.ApiErrorT(c, "Turnstile verification failed, please refresh and try again!")
+		if !VerifyBuiltinCaptcha(token) {
+			common.ApiErrorT(c, "人机验证码错误或已过期，请刷新重试")
 			c.Abort()
 			return
 		}

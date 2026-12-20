@@ -150,13 +150,32 @@ export function getTextContent(content: string | ContentPart[]): string {
 }
 
 /**
- * Format message for API request
+ * Format message for API request.
+ * Inline markdown base64 images are expanded into OpenAI multimodal ContentParts
+ * while preserving clean plain text storage in local message history.
  */
 export function formatMessageForAPI(message: Message): ChatCompletionMessage {
   const currentVersion = getCurrentVersion(message)
+  const raw = currentVersion.content
+  if (message.from === MESSAGE_ROLES.USER && typeof raw === 'string') {
+    const imgPattern = /!\[[^\]]*\]\((data:image\/[^)]+)\)/g
+    const foundUrls: string[] = []
+    const cleanedText = raw
+      .replaceAll(imgPattern, (_full, dataUrl: string) => {
+        foundUrls.push(dataUrl)
+        return ''
+      })
+      .trim()
+    if (foundUrls.length > 0) {
+      return {
+        role: message.from,
+        content: buildMessageContent(cleanedText, foundUrls),
+      }
+    }
+  }
   return {
     role: message.from,
-    content: currentVersion.content,
+    content: raw,
   }
 }
 

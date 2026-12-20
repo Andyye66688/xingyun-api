@@ -16,16 +16,21 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useQueryClient, useIsFetching } from '@tanstack/react-query'
-import { useNavigate, getRouteApi } from '@tanstack/react-router'
+import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query'
+import { getRouteApi, useNavigate } from '@tanstack/react-router'
 import { type Table } from '@tanstack/react-table'
+import { Upload } from 'lucide-react'
 import { useState, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { Button } from '@/components/ui/button'
+
+import { getManualImageStats } from '../api'
 import { buildSearchParams } from '../lib/filter'
 import { getDefaultTimeRange } from '../lib/utils'
 import type { DrawingLogFilters, LogCategory, TaskLogFilters } from '../types'
 import { CompactDateTimeRangePicker } from './compact-date-time-range-picker'
+import { ManualQueueDialog } from './dialogs/manual-queue-dialog'
 import {
   LogsFilterField,
   LogsFilterInput,
@@ -71,6 +76,16 @@ export function TaskLogsFilterBar<TData>(props: TaskLogsFilterBarProps<TData>) {
   const searchParams = route.useSearch()
   const { isAdminView: isAdmin } = useLogsViewScope()
   const fetchingLogs = useIsFetching({ queryKey: ['logs'] })
+  const [manualQueueOpen, setManualQueueOpen] = useState(false)
+
+  const manualStatsQuery = useQuery({
+    queryKey: ['manual-image-stats'],
+    queryFn: getManualImageStats,
+    enabled: isAdmin && props.logCategory === 'task',
+    refetchInterval: 20_000,
+    staleTime: 10_000,
+  })
+  const pendingManualCount = manualStatsQuery.data?.pending_count ?? 0
 
   const [filters, setFilters] = useState<TaskLogsFilters>(() => {
     const { start, end } = getDefaultTimeRange()
@@ -200,27 +215,54 @@ export function TaskLogsFilterBar<TData>(props: TaskLogsFilterBarProps<TData>) {
   ) : null
 
   return (
-    <LogsFilterToolbar
-      table={props.table}
-      primaryFilters={
-        <>
-          {dateRangeFilter}
-          {taskIdFilter}
-          {channelFilter}
-        </>
-      }
-      mobilePinnedFilters={dateRangeFilter}
-      mobileFilters={
-        <>
-          {taskIdFilter}
-          {channelFilter}
-        </>
-      }
-      mobileFilterCount={[filterValue, filters.channel].filter(Boolean).length}
-      hasActiveFilters={hasAdditionalFilters}
-      onSearch={handleApply}
-      searchLoading={fetchingLogs > 0}
-      onReset={handleReset}
-    />
+    <>
+      <LogsFilterToolbar
+        table={props.table}
+        primaryFilters={
+          <>
+            {dateRangeFilter}
+            {taskIdFilter}
+            {channelFilter}
+          </>
+        }
+        mobilePinnedFilters={dateRangeFilter}
+        mobileFilters={
+          <>
+            {taskIdFilter}
+            {channelFilter}
+          </>
+        }
+        mobileFilterCount={[filterValue, filters.channel].filter(Boolean).length}
+        hasActiveFilters={hasAdditionalFilters}
+        actionStart={
+          isAdmin && props.logCategory === 'task' ? (
+            <Button
+              type='button'
+              size='sm'
+              variant={pendingManualCount > 0 ? 'default' : 'outline'}
+              onClick={() => setManualQueueOpen(true)}
+              className='h-8 gap-1.5 text-xs'
+            >
+              <Upload className='size-3.5' />
+              <span>人工交付中心</span>
+              {pendingManualCount > 0 ? (
+                <span className='rounded-full bg-amber-400 px-1.5 py-0.2 text-[10px] font-bold text-slate-950'>
+                  {pendingManualCount} 待交付
+                </span>
+              ) : null}
+            </Button>
+          ) : null
+        }
+        onSearch={handleApply}
+        searchLoading={fetchingLogs > 0}
+        onReset={handleReset}
+      />
+      {isAdmin && props.logCategory === 'task' ? (
+        <ManualQueueDialog
+          open={manualQueueOpen}
+          onOpenChange={setManualQueueOpen}
+        />
+      ) : null}
+    </>
   )
 }

@@ -3,8 +3,9 @@ package constant
 type TaskPlatform string
 
 const (
-	TaskPlatformSuno       TaskPlatform = "suno"
-	TaskPlatformMidjourney              = "mj"
+	TaskPlatformSuno        TaskPlatform = "suno"
+	TaskPlatformMidjourney               = "mj"
+	TaskPlatformManualImage TaskPlatform = "manual_image"
 )
 
 const (
@@ -13,6 +14,8 @@ const (
 	TaskActionFirstTailToVideo = "first_tail_to_video"
 	TaskActionReferenceToVideo = "reference_to_video"
 	TaskActionRemix            = "remix"
+	TaskActionTextToImage      = "text_to_image"
+	TaskActionImageToImage     = "image_to_image"
 )
 
 var legacyTaskActionAliases = map[string]string{

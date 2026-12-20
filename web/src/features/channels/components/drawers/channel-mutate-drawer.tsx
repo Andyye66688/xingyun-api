@@ -144,6 +144,7 @@ import {
   ADD_MODE_OPTIONS,
   CLAUDE_FIELD_PASSTHROUGH_TYPES,
   CHANNEL_STATUS_LABELS,
+  CHANNEL_TYPE_MANUAL_IMAGE,
   CHANNEL_TYPE_NEW_API,
   CHANNEL_TYPE_OLLAMA,
   CHANNEL_TYPE_OPTIONS,
@@ -1729,7 +1730,12 @@ export function ChannelMutateDrawer({
       if (isEditing && !channelData?.data) return
       if (!isEditing && (!providerTarget || !canEditSensitive)) return
       // Validate key is required when creating
-      if (!isEditing && !pluginLogin && !data.key?.trim()) {
+      if (
+        !isEditing &&
+        !pluginLogin &&
+        data.type !== CHANNEL_TYPE_MANUAL_IMAGE &&
+        !data.key?.trim()
+      ) {
         form.setError('key', {
           type: 'manual',
           message: ERROR_MESSAGES.REQUIRED_KEY,
@@ -4589,6 +4595,17 @@ export function ChannelMutateDrawer({
                     </FormItem>
                   )}
                 />
+              )}
+
+              {currentType === CHANNEL_TYPE_MANUAL_IMAGE && (
+                <Alert className='border-amber-500/35 bg-amber-500/8 text-amber-900 dark:text-amber-200'>
+                  <AlertCircle className='h-4 w-4' aria-hidden='true' />
+                  <AlertDescription className='text-xs leading-relaxed'>
+                    {t(
+                      '无需填写外部 API Key 与请求地址。命中该渠道的生图请求会自动进入后台「使用日志 → 任务日志 → 人工交付中心」队列，支持复制客户提示词/查看参考图、上传成品图交付或一键退单退款。'
+                    )}
+                  </AlertDescription>
+                </Alert>
               )}
 
               {pluginLogin ? (

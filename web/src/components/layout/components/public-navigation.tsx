@@ -50,8 +50,22 @@ export function PublicNavigation({
   const links = dynamicLinks.length > 0 ? dynamicLinks : defaultLinks
 
   return (
-    <nav className={cn('hidden items-center gap-1 md:flex', className)}>
+    <nav className={cn('hidden items-center gap-0.5 md:flex', className)}>
       {links.map((link, index) => {
+        const Icon = link.icon
+        const linkClassName = cn(
+          'group inline-flex h-9 w-max items-center justify-center gap-1.5 rounded-full bg-transparent px-3.5 py-2 text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-accent/70 hover:text-primary focus:bg-accent/70 focus:text-primary focus:outline-none',
+          link.isActive && 'text-primary bg-primary/10',
+          link.disabled && 'pointer-events-none opacity-50'
+        )
+        const content = (
+          <>
+            {Icon && (
+              <Icon className='size-3.5 text-muted-foreground/80 transition-colors group-hover:text-primary' />
+            )}
+            <span>{link.title}</span>
+          </>
+        )
         // Handle external links
         if (link.external) {
           return (
@@ -60,12 +74,9 @@ export function PublicNavigation({
               href={link.href}
               target='_blank'
               rel='noopener noreferrer'
-              className={cn(
-                'text-muted-foreground hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground inline-flex h-9 w-max items-center justify-center rounded-md bg-transparent px-4 py-2 text-sm font-medium transition-colors focus:outline-none',
-                link.disabled && 'pointer-events-none opacity-50'
-              )}
+              className={linkClassName}
             >
-              {link.title}
+              {content}
             </a>
           )
         }
@@ -74,12 +85,9 @@ export function PublicNavigation({
           <Link
             key={index}
             to={link.href}
-            className={cn(
-              'text-muted-foreground hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground inline-flex h-9 w-max items-center justify-center rounded-md bg-transparent px-4 py-2 text-sm font-medium transition-colors focus:outline-none',
-              link.disabled && 'pointer-events-none opacity-50'
-            )}
+            className={linkClassName}
           >
-            {link.title}
+            {content}
           </Link>
         )
       })}

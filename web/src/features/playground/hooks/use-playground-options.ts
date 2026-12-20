@@ -35,14 +35,16 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useEffect } from 'react'
+import { useMemo, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { api } from '@/lib/api'
 import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { getUserGroups, getUserModels } from '../api'
 import {
+  filterChatAgentModels,
   getGroupFallback,
   getModelFallback,
   getOptionLoadErrorMessage,
@@ -115,21 +117,65 @@ export function usePlaygroundOptions({
     )
   }, [isGroupsError, groupsError, t])
 
-  useEffect(() => {
-    if (!modelsData) return
+  const { data: nonChatEndpointNames } = useQuery({
+    queryKey: ['playground-pricing-filter'],
+    queryFn: async () => {
+      try {
+        const res = await api.get<{
+          success?: boolean
+          data?: Array<{
+            model_name: string
+            supported_endpoint_types?: string[]
+          }>
+        }>('/api/pricing')
+        const names = new Set<string>()
+        for (const item of res.data?.data ?? []) {
+          const eps = item.supported_endpoint_types ?? []
+          if (
+            eps.length > 0 &&
+            eps.every(
+              (ep) =>
+                ep === 'openai-video' ||
+                ep === 'openai-image' ||
+                ep === 'dall-e' ||
+                ep === 'midjourney' ||
+                ep === 'suno'
+            )
+          ) {
+            names.add(item.model_name)
+          }
+        }
+        return names
+      } catch {
+        return new Set<string>()
+      }
+    },
+    staleTime: 60_000,
+  })
 
-    setModels(modelsData)
-    const fallback = getModelFallback(modelsData, currentModel)
+  const filteredModels = useMemo(
+    () =>
+      modelsData
+        ? filterChatAgentModels(modelsData, nonChatEndpointNames)
+        : undefined,
+    [modelsData, nonChatEndpointNames]
+  )
+
+  useEffect(() => {
+    if (!filteredModels) return
+
+    setModels(filteredModels)
+    const fallback = getModelFallback(filteredModels, currentModel)
 
     if (fallback) {
       updateConfig('model', fallback)
       return
     }
 
-    if (shouldClearModelForGroup(modelsData, currentModel)) {
+    if (shouldClearModelForGroup(filteredModels, currentModel)) {
       updateConfig('model', '')
     }
-  }, [modelsData, currentModel, setModels, updateConfig])
+  }, [filteredModels, currentModel, setModels, updateConfig])
 
   useEffect(() => {
     if (!groupsData) return

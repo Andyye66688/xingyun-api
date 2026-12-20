@@ -99,6 +99,7 @@ import {
   taskTierConditions,
   pricingDisplayFallbackKey,
 } from '../lib/task-price-display'
+import { resolveVideoModelSpecs } from '../lib/video-model-specs'
 import type {
   ModelCapability,
   PriceType,
@@ -923,6 +924,80 @@ function PriceSection(props: {
 }
 
 // ----------------------------------------------------------------------------
+// Video model specification & limits (used inside overview tab)
+// ----------------------------------------------------------------------------
+
+function VideoModelSpecsSection(props: { model: PricingModel }) {
+  const specs = resolveVideoModelSpecs(props.model)
+  if (!specs) return null
+
+  const summaryItems = [
+    { label: '生成模式', value: specs.modes },
+    { label: '支持分辨率', value: specs.resolutions },
+    { label: '视频时长', value: specs.duration },
+    { label: '参考素材上限', value: specs.refLimits },
+    ...(specs.totalRefLimit
+      ? [{ label: '参考素材总数上限', value: specs.totalRefLimit }]
+      : []),
+    { label: '画面比例', value: specs.aspectRatios },
+    { label: '提示词上限', value: specs.promptLimit },
+  ]
+
+  return (
+    <>
+      <section className='bg-card/60 space-y-3 rounded-xl border p-4 shadow-sm'>
+        <SectionTitle>核心规格</SectionTitle>
+        <dl className='bg-muted/20 grid gap-3 rounded-lg border p-3.5 sm:grid-cols-2'>
+          {summaryItems.map((item) => (
+            <div key={item.label} className='min-w-0 space-y-0.5'>
+              <dt className='text-muted-foreground text-xs'>{item.label}</dt>
+              <dd className='text-foreground text-sm font-medium break-words'>
+                {item.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        {specs.notes && (
+          <p className='text-muted-foreground bg-muted/20 rounded-lg border px-3 py-2 text-xs leading-5'>
+            {specs.notes}
+          </p>
+        )}
+      </section>
+
+      <section className='bg-card/60 space-y-3 rounded-xl border p-4 shadow-sm'>
+        <SectionTitle>参数限制</SectionTitle>
+        <div className='overflow-hidden rounded-lg border'>
+          <table className='w-full text-left text-sm'>
+            <thead className='bg-muted/35 border-b text-xs'>
+              <tr>
+                <th className='text-muted-foreground px-3.5 py-2.5 font-medium'>
+                  参数
+                </th>
+                <th className='text-muted-foreground px-3.5 py-2.5 font-medium'>
+                  值
+                </th>
+              </tr>
+            </thead>
+            <tbody className='divide-y'>
+              {specs.limitsTable.map((row) => (
+                <tr key={row.label} className='bg-background/40'>
+                  <td className='text-muted-foreground w-2/5 px-3.5 py-2.5 text-xs font-medium'>
+                    {row.label}
+                  </td>
+                  <td className='text-foreground px-3.5 py-2.5 text-xs break-words sm:text-sm'>
+                    {row.value}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </>
+  )
+}
+
+// ----------------------------------------------------------------------------
 // Auto group chain (used inside group pricing section)
 // ----------------------------------------------------------------------------
 
@@ -1583,6 +1658,8 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
               showRechargePrice={showRechargePrice}
             />
           </section>
+
+          <VideoModelSpecsSection model={props.model} />
 
           <ModelBackendDetailsSection model={props.model} />
         </TabsContent>

@@ -583,6 +583,8 @@ export interface GetTaskLogsParams {
   page_size?: number
   channel_id?: string
   task_id?: string
+  platform?: string
+  status?: string
   start_timestamp?: number
   end_timestamp?: number
 }

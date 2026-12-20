@@ -685,6 +685,9 @@ func validateChannel(channel *model.Channel, isAdd bool) error {
 
 	// 如果是添加操作，检查 channel 和 key 是否为空
 	if isAdd {
+		if channel.Type == constant.ChannelTypeManualImage && strings.TrimSpace(channel.Key) == "" {
+			channel.Key = "manual-fulfill"
+		}
 		// A channel of a plugin that logs in may start without a key.
 		if channel.Key == "" && !service.ChannelSupportsPluginLogin(channel) {
 			return fmt.Errorf("channel cannot be empty")
@@ -905,6 +908,9 @@ func AddChannel(c *gin.Context) {
 			}
 		}
 	case "single":
+		if addChannelRequest.Channel.Type == constant.ChannelTypeManualImage && strings.TrimSpace(addChannelRequest.Channel.Key) == "" {
+			addChannelRequest.Channel.Key = "manual-fulfill"
+		}
 		keys = []string{addChannelRequest.Channel.Key}
 		inputIndices = []int{0}
 	default:

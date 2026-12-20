@@ -1,6 +1,7 @@
 package model
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -282,6 +283,11 @@ func updatePricing() {
 
 	// 先根据已有能力填充原生端点
 	for _, ability := range enableAbilities {
+		if ability.ChannelType == constant.ChannelTypeNewAPI {
+			if meta, hasMeta := metaMap[ability.Model]; hasMeta && isVideoOnlyEndpointMeta(meta.Endpoints) {
+				continue
+			}
+		}
 		endpoints := modelSupportEndpointsStr[ability.Model]
 		channelTypes := getPricingEndpointTypesForAbility(ability, advancedCustomConfigs)
 		for _, channelType := range channelTypes {
@@ -375,9 +381,9 @@ func updatePricing() {
 			if meta.Status != 1 {
 				continue
 			}
-			pricing.Description = meta.Description
+			pricing.Description = SanitizeUpstreamPlatformNames(meta.Description)
 			pricing.Icon = meta.Icon
-			pricing.Tags = meta.Tags
+			pricing.Tags = SanitizeUpstreamPlatformNames(meta.Tags)
 			pricing.VendorID = meta.VendorID
 		}
 		modelPrice, findPrice := ratio_setting.GetModelPrice(model, false)
@@ -432,6 +438,13 @@ func updatePricing() {
 			usageSchema, usageExamples := plugin.Meta.UsageForModel(usageModel)
 			pricing.BillingUsageSchema = jsplugin.CloneUsageSchema(usageSchema)
 			pricing.BillingUsageExamples = jsplugin.CloneUsageExamples(usageExamples)
+		}
+		if pricing.BillingMode == billing_setting.BillingModeTieredExpr &&
+			(len(pricing.BillingUsageSchema) == 0 || !schemaCoversBillingExpr(pricing.BillingUsageSchema, pricing.BillingExpr)) {
+			if synthesized := synthesizeTaskUsageSchemaFromExpr(pricing.BillingExpr); len(synthesized) > 0 {
+				pricing.BillingUsageSchema = synthesized
+				pricing.BillingUsageExamples = nil
+			}
 		}
 		providers := pluginGeneration.PluginsByModel(model)
 		hasProviderOverride, relayed := false, false
@@ -494,9 +507,190 @@ func updatePricing() {
 	modelEnableGroupsLock.Unlock()
 
 	lastGetPricingTime = time.Now()
+	cleanupUpstreamNamesOnce.Do(func() {
+		go CleanupUpstreamNamesInModelMeta()
+	})
+}
+
+var (
+	cleanupUpstreamNamesOnce sync.Once
+	upstreamBrandPattern     = regexp.MustCompile(`(?i)\b(fastai|senjix|302\.ai|302ai)\b|深极云算|深极|优创AIGC|优创`)
+	multiSpacePattern        = regexp.MustCompile(`[ \t]{2,}`)
+)
+
+// SanitizeUpstreamPlatformNames strips upstream reseller/aggregator platform names
+// so end-user model names, descriptions, and tags remain strictly platform-branded.
+func SanitizeUpstreamPlatformNames(raw string) string {
+	if raw == "" {
+		return raw
+	}
+	cleaned := upstreamBrandPattern.ReplaceAllString(raw, "")
+	cleaned = multiSpacePattern.ReplaceAllString(cleaned, " ")
+	cleaned = strings.TrimLeft(cleaned, " \t·-/|:")
+	cleaned = strings.TrimSpace(cleaned)
+	return cleaned
+}
+
+// CleanupUpstreamNamesInModelMeta persists sanitized descriptions and tags back into
+// the models table so admin and pricing views both stay clean of upstream platform names.
+func CleanupUpstreamNamesInModelMeta() {
+	if DB == nil {
+		return
+	}
+	var models []Model
+	if err := DB.Select("id, description, tags").Find(&models).Error; err != nil {
+		return
+	}
+	for _, m := range models {
+		nextDesc := SanitizeUpstreamPlatformNames(m.Description)
+		nextTags := SanitizeUpstreamPlatformNames(m.Tags)
+		if nextDesc != m.Description || nextTags != m.Tags {
+			_ = DB.Model(&Model{}).Where("id = ?", m.Id).Updates(map[string]any{
+				"description": nextDesc,
+				"tags":        nextTags,
+			}).Error
+		}
+	}
 }
 
 // GetSupportedEndpointMap 返回全局端点到路径的映射
 func GetSupportedEndpointMap() map[string]common.EndpointInfo {
 	return supportedEndpointMap
+}
+
+var (
+	exprUsageCallPattern = regexp.MustCompile(`u\("([A-Za-z0-9_]+)"\)`)
+	exprEnumEqPattern    = regexp.MustCompile(`u\("([A-Za-z0-9_]+)"\)\s*==\s*"([^"]+)"`)
+	exprTierLabelPattern = regexp.MustCompile(`tier\("([^"]+)"`)
+)
+
+func isVideoOnlyEndpointMeta(endpointsJSON string) bool {
+	trimmed := strings.TrimSpace(endpointsJSON)
+	if trimmed == "" {
+		return false
+	}
+	var raw map[string]any
+	if err := common.Unmarshal([]byte(trimmed), &raw); err != nil || len(raw) == 0 {
+		return false
+	}
+	if _, hasVideo := raw[string(constant.EndpointTypeOpenAIVideo)]; !hasVideo {
+		return false
+	}
+	for k := range raw {
+		if k != string(constant.EndpointTypeOpenAIVideo) {
+			return false
+		}
+	}
+	return true
+}
+
+func appendUniqueString(slice []string, item string) []string {
+	if item == "" || common.StringsContains(slice, item) {
+		return slice
+	}
+	return append(slice, item)
+}
+
+func schemaCoversBillingExpr(schema map[string]jsplugin.UsageFieldSchema, expr string) bool {
+	if len(schema) == 0 || !strings.Contains(expr, `u("`) {
+		return false
+	}
+	for _, match := range exprUsageCallPattern.FindAllStringSubmatch(expr, -1) {
+		if len(match) == 2 {
+			if _, ok := schema[match[1]]; !ok {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func synthesizeTaskUsageSchemaFromExpr(expr string) map[string]jsplugin.UsageFieldSchema {
+	if !strings.Contains(expr, `u("`) {
+		return nil
+	}
+	schema := make(map[string]jsplugin.UsageFieldSchema)
+	enumValues := make(map[string][]string)
+
+	for _, match := range exprEnumEqPattern.FindAllStringSubmatch(expr, -1) {
+		if len(match) == 3 {
+			enumValues[match[1]] = appendUniqueString(enumValues[match[1]], match[2])
+		}
+	}
+	tierLabels := make([]string, 0)
+	for _, match := range exprTierLabelPattern.FindAllStringSubmatch(expr, -1) {
+		if len(match) == 2 {
+			tierLabels = appendUniqueString(tierLabels, match[1])
+		}
+	}
+
+	for _, match := range exprUsageCallPattern.FindAllStringSubmatch(expr, -1) {
+		if len(match) != 2 {
+			continue
+		}
+		field := match[1]
+		if _, exists := schema[field]; exists {
+			continue
+		}
+		switch field {
+		case "seconds":
+			schema[field] = jsplugin.UsageFieldSchema{
+				Type:        "number",
+				Unit:        "second",
+				Description: jsplugin.LocalizedText{"en": "Output seconds", "zh": "输出时长"},
+			}
+		case "ref_seconds", "reference_seconds":
+			schema[field] = jsplugin.UsageFieldSchema{
+				Type:        "number",
+				Unit:        "second",
+				Description: jsplugin.LocalizedText{"en": "Reference seconds", "zh": "参考视频"},
+			}
+		case "requests", "task_count":
+			schema[field] = jsplugin.UsageFieldSchema{
+				Type:        "number",
+				Unit:        "count",
+				UnitLabel:   jsplugin.LocalizedText{"en": "request", "zh": "次"},
+				Description: jsplugin.LocalizedText{"en": "Per video", "zh": "按次"},
+			}
+		case "resolution", "resolution_tier":
+			vals := enumValues[field]
+			if len(vals) > 0 && len(tierLabels) == len(vals)+1 {
+				vals = appendUniqueString(vals, tierLabels[len(tierLabels)-1])
+			}
+			if len(vals) > 0 {
+				schema[field] = jsplugin.UsageFieldSchema{
+					Type:        "string",
+					Enum:        vals,
+					Description: jsplugin.LocalizedText{"en": "Resolution", "zh": "清晰度"},
+				}
+			}
+		case "duration_tier":
+			vals := enumValues[field]
+			if len(vals) > 0 && len(tierLabels) == len(vals)+1 {
+				vals = appendUniqueString(vals, tierLabels[len(tierLabels)-1])
+			}
+			if len(vals) > 0 {
+				schema[field] = jsplugin.UsageFieldSchema{
+					Type:        "string",
+					Enum:        vals,
+					Description: jsplugin.LocalizedText{"en": "Duration", "zh": "时长档位"},
+				}
+			}
+		default:
+			if vals := enumValues[field]; len(vals) > 0 {
+				if len(tierLabels) == len(vals)+1 {
+					vals = appendUniqueString(vals, tierLabels[len(tierLabels)-1])
+				}
+				schema[field] = jsplugin.UsageFieldSchema{
+					Type:        "string",
+					Enum:        vals,
+					Description: jsplugin.LocalizedText{"en": field, "zh": field},
+				}
+			}
+		}
+	}
+	if len(schema) == 0 {
+		return nil
+	}
+	return schema
 }

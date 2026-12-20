@@ -26,6 +26,7 @@ func SetApiRouter(router *gin.Engine) {
 		apiRouter.GET("/setup", controller.GetSetup)
 		apiRouter.POST("/setup", anonymousRequestBodyLimit, controller.PostSetup)
 		apiRouter.GET("/status", controller.GetStatus)
+		apiRouter.GET("/captcha", middleware.DisableCache(), controller.GetCaptcha)
 		apiRouter.GET("/uptime/status", controller.GetUptimeKumaStatus)
 		apiRouter.GET("/models", middleware.UserAuth(), controller.DashboardListModels)
 		apiRouter.GET("/status/test", middleware.AdminAuth(), controller.TestStatus)
@@ -363,6 +364,9 @@ func SetApiRouter(router *gin.Engine) {
 		dataRoute.GET("/", middleware.AdminAuth(), controller.GetAllQuotaDates)
 		dataRoute.GET("/users", middleware.AdminAuth(), controller.GetQuotaDatesByUser)
 		dataRoute.GET("/self", middleware.UserAuth(), controller.GetUserQuotaDates)
+		apiRouter.POST("/studio/upload_asset", middleware.UserAuth(), controller.StudioUploadAsset)
+		apiRouter.GET("/studio/task_video/:task_id", middleware.UserAuth(), controller.StudioTaskVideoProxy)
+		apiRouter.HEAD("/studio/task_video/:task_id", middleware.UserAuth(), controller.StudioTaskVideoProxy)
 		dataRoute.GET("/flow", middleware.AdminAuth(), controller.GetAllFlowQuotaDates)
 		dataRoute.GET("/flow/self", middleware.UserAuth(), controller.GetUserFlowQuotaDates)
 
@@ -394,6 +398,11 @@ func SetApiRouter(router *gin.Engine) {
 			taskRoute.GET("/self", middleware.UserAuth(), controller.GetUserTask)
 			taskRoute.GET("", middleware.AdminAuth(), controller.GetAllTask)
 			taskRoute.GET("/:task_id/artifacts", middleware.UserAuth(), controller.GetDashboardTaskArtifacts)
+			taskRoute.GET("/manual/stats", middleware.AdminAuth(), controller.GetManualImageStats)
+			taskRoute.GET("/:task_id/manual_detail", middleware.UserAuth(), controller.GetManualImageTaskDetail)
+			taskRoute.POST("/:task_id/manual_fulfill", middleware.AdminAuth(), controller.FulfillManualImageTask)
+			taskRoute.POST("/:task_id/manual_refund", middleware.AdminAuth(), controller.RefundManualImageTask)
+			taskRoute.GET("/manual_asset/:filename", controller.ServeManualImageAsset)
 		}
 
 		vendorRoute := apiRouter.Group("/vendors")
